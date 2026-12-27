@@ -100,6 +100,10 @@ test("signaling requires owner approval before relaying WebRTC messages", async 
   assert.equal(request.peerLabel, "Test Android");
   assert.equal(waiting.type, "waiting_for_approval");
 
+  const malformedPromise = nextMessage(peer, m => m.type === "error");
+  send(peer, { type: "webrtc_offer", payload: { sdp: "" } });
+  assert.equal((await malformedPromise).code, "INVALID_SIGNAL_PAYLOAD");
+
   const notPairedPromise = nextMessage(peer, m => m.type === "error");
   send(peer, { type: "webrtc_offer", payload: { sdp: "must-not-relay-before-approval" } });
   assert.equal((await notPairedPromise).code, "NOT_PAIRED");
