@@ -1,25 +1,29 @@
 # Android WebRTC integration status
 
-The Android module now declares the WebRTC SDK dependency and the signaling client can send the three allowed signaling message types:
-- `webrtc_offer`
-- `webrtc_answer`
-- `webrtc_ice`
+## Added in the current prototype
 
-## Still required before a live call works
+- Android WebRTC SDK dependency is declared in `app/build.gradle.kts`.
+- `SignalingClient` sends and receives the approved signaling message types: `webrtc_offer`, `webrtc_answer`, and `webrtc_ice`.
+- `WebRtcPeerConnection` now creates a basic PeerConnection, creates an SDP offer/answer, applies remote descriptions, and sends/accepts ICE candidates.
+- `PairingActivity` creates the negotiation object only after the signaling server reports an approved pairing. The user must tap **Start WebRTC negotiation** to initiate an offer.
+- The PeerConnection is closed when the pairing screen is destroyed.
 
-- Initialize PeerConnectionFactory with application context.
-- Create and dispose PeerConnection on a dedicated executor.
-- Configure STUN and TURN servers (TURN credentials must be short-lived).
-- Convert MediaProjection output into a WebRTC video track using the supported screen-capture capturer flow.
-- Exchange SDP offer/answer and ICE candidates through the signaling channel.
-- Add a remote video renderer and session lifecycle UI.
-- Add explicit microphone permission and call consent for audio.
-- Test on physical devices across Wi-Fi and mobile networks.
+## Not implemented yet
 
-## Security notes
+- No screen video track is attached to the PeerConnection. The app therefore does not yet transmit a live screen.
+- No microphone/audio track or call UI is implemented.
+- No remote video renderer is implemented.
+- Remote touch/control commands are not implemented.
+- ICE candidates that arrive before a remote description are not queued yet; some network negotiations may fail.
+- A public STUN server alone is not sufficient for reliable connections across restrictive NATs. A properly operated TURN service with short-lived credentials is still needed.
+- PeerConnection work is not yet confined to a dedicated executor, and resource/lifecycle behavior needs device testing.
 
-Only start capture after the Android system consent dialog and a visible in-app action. Do not silently restart capture after consent expires. Never treat a pairing code as device authentication. Production signaling must use WSS, authenticated device identities, per-session authorization, and abuse controls.
+## Security and platform constraints
+
+Only start screen capture after Android's system consent dialog and a visible in-app action. Android may require consent again for a new capture session. Do not silently restart capture. A pairing code is not device authentication. The current in-memory signaling prototype has no authenticated device identity or production-grade session authorization and must not be exposed as a production service. Deploy only behind TLS/WSS after authentication, payload validation, abuse controls, and a security review.
+
+Remote control must remain owner-visible and explicitly approved. Do not attempt to bypass Android secure lock screens, protected system surfaces, or permission dialogs.
 
 ## Build status
 
-No Gradle build or device test has been run in this repository yet. Dependency resolution and API compatibility must be verified by Android Studio/CI before claiming this feature works.
+No Gradle build, dependency-resolution check, or physical-device test has been run from this repository. The new WebRTC API calls are therefore unverified for compilation/runtime compatibility. Do not treat this prototype as a working APK or production-ready remote-access tool.
