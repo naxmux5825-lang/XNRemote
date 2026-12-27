@@ -10,7 +10,7 @@
 
 ## Not implemented yet
 
-- No screen video track is attached to the PeerConnection. The app therefore does not yet transmit a live screen.
+- A MediaProjection-backed ScreenCapturerAndroid video track is now attached to the approved PeerConnection through the pairing screen. The user must request Android screen-capture consent, start the visible foreground service, and tap Share screen to paired device. This code has not yet been compiled or tested, so runtime compatibility is unverified.
 - No microphone/audio track or call UI is implemented.
 - No remote video renderer is implemented.
 - Remote touch/control commands are not implemented.
