@@ -2,12 +2,16 @@ package com.xnremote.app
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.xnremote.app.pairing.SignalingClient
 import org.json.JSONObject
@@ -21,110 +25,131 @@ class PairingActivity : Activity() {
     private var pendingCaptureIntent: Intent? = null
     private var peerConnection: com.xnremote.app.pairing.WebRtcPeerConnection? = null
 
+    private val bg = Color.rgb(9, 15, 29)
+    private val card = Color.rgb(19, 29, 49)
+    private val muted = Color.rgb(157, 174, 199)
+    private val blue = Color.rgb(48, 123, 255)
+    private val white = Color.WHITE
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
         showPairingScreen()
     }
 
     private fun showPairingScreen() {
-        val root = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 32, 28, 32)
-            setBackgroundColor(0xFF101522.toInt())
+            setPadding(dp(22), dp(24), dp(22), dp(30))
+            setBackgroundColor(bg)
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+            setBackgroundColor(bg)
         }
 
-        val title = TextView(this).apply {
-            text = "Pair a device"
-            textSize = 26f
-            setTextColor(0xFFFFFFFF.toInt())
-            gravity = Gravity.CENTER
-        }
-        root.addView(title)
+        content.addView(makeText("XN REMOTE  /  CONNECTION", 11f, Color.rgb(116, 174, 255), true))
+        content.addView(makeText("Pair a device", 29f, white, true).apply {
+            setPadding(0, dp(15), 0, dp(6))
+        })
+        content.addView(makeText(
+            "Connect using your secure signaling server, then confirm the other device before sharing.",
+            13f, muted, false
+        ).apply { setLineSpacing(dp(3).toFloat(), 1f) })
 
-        val serverInput = EditText(this).apply {
-            hint = "Secure server URL (wss://...)"
-            setSingleLine(true)
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF9AA8C2.toInt())
-        }
-        root.addView(serverInput, matchWrap())
-
-        status = TextView(this).apply {
-            text = "Enter your deployed WSS server address"
-            textSize = 14f
-            setTextColor(0xFFB8C2D8.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 16)
-        }
-        root.addView(status, matchWrap())
-
-        root.addView(actionButton("Connect to server") {
+        val serverCard = card()
+        serverCard.addView(makeText("1. SECURE SERVER", 11f, muted, true))
+        val serverInput = makeInput("Secure server URL (wss://...)")
+        serverCard.addView(serverInput, params(top = 12))
+        serverCard.addView(button("Connect to server", true) {
             signaling?.close()
             signaling = SignalingClient(
                 onEvent = { event -> runOnUiThread { handleEvent(event) } },
                 onStatus = { message -> runOnUiThread { status.text = message } }
             )
             signaling?.connect(serverInput.text.toString().trim())
-        }, matchWrap())
+        }, params(top = 12))
+        content.addView(serverCard, params(top = 22))
 
-        root.addView(actionButton("Create pairing code") {
-            signaling?.createPairing()
-        }, matchWrap())
-
-        codeInput = EditText(this).apply {
-            hint = "Enter 6-digit code"
-            setSingleLine(true)
+        val pairingCard = card()
+        pairingCard.addView(makeText("2. PAIRING CODE", 11f, muted, true))
+        pairingCard.addView(makeText("Create a code on one phone, or enter the code shown on the other phone.", 12f, muted, false)
+            .apply { setPadding(0, dp(8), 0, dp(12)) })
+        pairingCard.addView(button("Create pairing code", true) {
+            signaling?.createPairing() ?: run { status.text = "Connect to your secure server first" }
+        })
+        codeInput = makeInput("Enter 6-digit code").apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF9AA8C2.toInt())
+            gravity = Gravity.CENTER
+            textSize = 20f
+            letterSpacing = 0.18f
         }
-        root.addView(codeInput, matchWrap())
+        pairingCard.addView(codeInput, params(top = 12))
+        pairingCard.addView(button("Join with code", false) {
+            if (codeInput.text.length != 6) status.text = "Enter the 6-digit pairing code"
+            else signaling?.joinPairing(codeInput.text.toString(), android.os.Build.MODEL ?: "Android device")
+                ?: run { status.text = "Connect to your secure server first" }
+        }, params(top = 10))
+        content.addView(pairingCard, params(top = 14))
 
-        root.addView(actionButton("Join with code") {
-            signaling?.joinPairing(codeInput.text.toString(), android.os.Build.MODEL ?: "Android device")
-        }, matchWrap())
-
-        root.addView(actionButton("Approve incoming request") {
+        val approvalCard = card()
+        approvalCard.addView(makeText("3. REVIEW CONNECTION REQUEST", 11f, muted, true))
+        approvalCard.addView(makeText("Only approve a device you recognize. Reject unexpected requests.", 12f, muted, false)
+            .apply { setPadding(0, dp(8), 0, dp(12)) })
+        approvalCard.addView(button("Approve incoming request", true) {
             val id = pendingRequestId
             if (id == null) status.text = "No pending request to approve"
             else signaling?.approve(id)
-        }, matchWrap())
-
-        root.addView(actionButton("Reject incoming request") {
+        })
+        approvalCard.addView(button("Reject incoming request", false) {
             val id = pendingRequestId
             if (id == null) status.text = "No pending request to reject"
             else signaling?.reject(id)
-        }, matchWrap())
+        }, params(top = 8))
+        content.addView(approvalCard, params(top = 14))
 
-        root.addView(actionButton("Start WebRTC negotiation") {
+        val shareCard = card()
+        shareCard.addView(makeText("4. SCREEN SHARING", 11f, muted, true))
+        shareCard.addView(button("Start WebRTC negotiation", false) {
             peerConnection?.startAsCaller() ?: run { status.text = "Approve pairing first" }
-        }, matchWrap())
-
-        root.addView(actionButton("Request screen-share permission") {
+        }, params(top = 12))
+        shareCard.addView(button("Request screen-share permission", false) {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
-        }, matchWrap())
-
-        root.addView(actionButton("Share screen to paired device") {
+        }, params(top = 8))
+        shareCard.addView(button("Share screen to paired device", true) {
             val token = pendingCaptureIntent
             val peer = peerConnection
             if (token == null) status.text = "Request screen-share permission first"
             else if (peer == null) status.text = "Approve pairing first"
             else peer.startScreenCapture(token)
-        }, matchWrap())
-
-        root.addView(actionButton("Stop screen sharing") {
+        }, params(top = 8))
+        shareCard.addView(button("Stop screen sharing", false) {
             peerConnection?.stopScreenCapture()
             pendingCaptureIntent = null
             stopService(Intent(this, ScreenCaptureService::class.java))
-        }, matchWrap())
-        root.addView(actionButton("End session") {
-            signaling?.endSession()
-        }, matchWrap())
+        }, params(top = 8))
+        content.addView(shareCard, params(top = 14))
 
-        root.addView(actionButton("Back") { finish() }, matchWrap())
-        setContentView(root)
+        val statusCard = card()
+        statusCard.addView(makeText("CONNECTION STATUS", 11f, Color.rgb(116, 174, 255), true))
+        status = makeText("Connect to your deployed WSS server to begin.", 13f, white, false).apply {
+            setPadding(0, dp(8), 0, 0)
+        }
+        statusCard.addView(status)
+        content.addView(statusCard, params(top = 14))
+        content.addView(button("End session", false) {
+            signaling?.endSession()
+            status.text = "Session ended"
+        }, params(top = 14))
+        content.addView(button("Back to home", false) { finish() }, params(top = 8))
+        content.addView(makeText("Pairing requires the other device owner's approval.", 11f, muted, false).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, 0)
+        })
+        setContentView(scroll)
     }
 
     private fun handleEvent(event: JSONObject) {
@@ -182,21 +207,60 @@ class PairingActivity : Activity() {
             } else status.text = "Screen sharing permission was not granted"
         }
     }
-    private fun actionButton(label: String, action: () -> Unit) =
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(card, 20)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+    }
+
+    private fun makeInput(hintText: String) = EditText(this).apply {
+        hint = hintText
+        setSingleLine(true)
+        textSize = 14f
+        setTextColor(white)
+        setHintTextColor(muted)
+        setPadding(dp(14), dp(13), dp(14), dp(13))
+        background = rounded(Color.rgb(11, 19, 34), 13)
+    }
+
+    private fun button(label: String, primary: Boolean, action: () -> Unit) =
         Button(this).apply {
             text = label
             isAllCaps = false
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(white)
+            minHeight = dp(52)
+            background = rounded(if (primary) blue else Color.rgb(31, 44, 67), 14)
+            stateListAnimator = null
             setOnClickListener { action() }
         }
 
-    private fun matchWrap() = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT
-    )
+    private fun makeText(value: String, size: Float, color: Int, bold: Boolean) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun params(top: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply {
+        topMargin = dp(top)
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
         signaling?.close()
         signaling = null
+        peerConnection?.close()
+        peerConnection = null
         super.onDestroy()
     }
 }
