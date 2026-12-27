@@ -6,8 +6,11 @@
 
     <application
         android:allowBackup="false"
-        android:label="XN Remote"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
@@ -18,7 +21,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Required: MainActivity launches this screen from Pair another device. -->
         <activity
             android:name=".PairingActivity"
             android:exported="false" />
