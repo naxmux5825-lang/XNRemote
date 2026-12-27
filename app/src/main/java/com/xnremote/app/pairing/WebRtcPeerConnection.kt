@@ -297,6 +297,14 @@ class WebRtcPeerConnection(
         }
     }
 
+    /** Send a normalized tap/swipe only over an open, approved peer data channel. */
+    fun sendRemoteGesture(command: JSONObject): Boolean {
+        val channel = inputDataChannel ?: return false
+        if (channel.state() != DataChannel.State.OPEN || command.toString().length > 1024) return false
+        val bytes = java.nio.ByteBuffer.wrap(command.toString().toByteArray(StandardCharsets.UTF_8))
+        return channel.send(DataChannel.Buffer(bytes, false))
+    }
+
     fun close() {
         pendingIceCandidates.clear()
         inputDataChannel?.unregisterObserver()
