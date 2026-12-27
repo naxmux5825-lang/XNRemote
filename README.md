@@ -4,34 +4,32 @@ XN Remote is an Android-to-Android remote assistance project.
 
 ## Project goals
 
-- Pair two Android devices using a secure pairing code or QR code.
-- Share the remote device's screen with clear on-device consent.
-- Provide remote touch and navigation actions only where Android permissions and platform policies allow.
-- Support trusted-device reconnect flows without hidden persistence.
-- Add optional audio/video calling with clear participant consent.
-- Keep the interface modern, accessible, and available in English.
+- Pair two Android devices using a short-lived code or QR code.
+- Share a device screen only with clear owner consent.
+- Support permitted remote assistance within Android's permission model.
+- Offer trusted-device reconnect requests with explicit owner approval.
+- Add audio/video calling with participant consent.
 
-## Important Android limitations
+## Android safety and platform limits
 
-- The device owner must explicitly approve screen capture sessions through Android's system consent dialog.
-- Remote control depends on the target device enabling the required Android accessibility capability and granting any other required permissions.
-- Android secure lock screens, protected system surfaces, and apps that block capture or remote interaction cannot be bypassed.
-- Android may stop background work because of force-stop, battery restrictions, reboot, or revoked permissions. Persistent connectivity cannot be guaranteed.
-- Calls or sessions must never be recorded secretly. Any recording feature must clearly notify participants and obtain their consent.
+- Android's system screen-capture consent is required for each new MediaProjection session.
+- Accessibility access must be enabled by the device owner.
+- Secure lock screens, protected system surfaces, and apps that block capture or interaction cannot be bypassed.
+- Force-stop, battery restrictions, reboot, or revoked permissions can stop background operation.
+- No hidden persistence, covert recording, or unauthorized remote control is supported.
 
-## Current status
+## Current implementation status
 
-This repository is being initialized. The README describes the intended project; it does not claim that pairing, streaming, remote input, calling, or recording is implemented yet.
+The repository contains an early Android UI, pairing/signaling prototype, and WebRTC negotiation/screen-track experiments. These components have **not been verified by a successful Gradle build or real-device test**. Remote screen viewing, remote touch control, calls, and trusted reconnect must not be considered working features yet.
 
-## Planned implementation stages
+The signaling backend is an in-memory prototype. It does not yet provide authenticated device identities, persistent trusted-device records, FCM push notifications, production-grade session authorization, or TURN infrastructure.
 
-1. Establish the Android app structure and permission/onboarding flow.
-2. Implement authenticated device pairing and session signaling.
-3. Add consent-based screen sharing.
-4. Add permitted remote input through Android Accessibility services.
-5. Add audio/video calling and transparent, consent-based recording.
-6. Test reconnection, lifecycle behavior, and device compatibility.
+See:
+- [Implementation status](README-IMPLEMENTATION-STATUS.md)
+- [Trusted-device reconnect design](docs/TRUSTED-DEVICE-RECONNECT.md)
+- [Pairing backend notes](docs/PAIRING-BACKEND.md)
+- [WebRTC status](docs/ANDROID-WEBRTC-STATUS.md)
 
-## Development
+## Build
 
-The Android application will be built with Android Studio and Gradle. Build instructions will be added when the initial app module and Gradle configuration are committed.
+Open the project in Android Studio and allow Gradle sync. A successful APK build and device validation are still outstanding.
