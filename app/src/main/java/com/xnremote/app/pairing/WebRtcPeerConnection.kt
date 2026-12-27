@@ -17,6 +17,8 @@ import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
+import org.webrtc.DataChannel
+import java.nio.charset.StandardCharsets
 
 /**
  * Minimal SDP/ICE negotiation layer.
@@ -40,6 +42,7 @@ class WebRtcPeerConnection(
     private var screenVideoTrack: VideoTrack? = null
     private var remoteVideoSink: VideoSink? = null
     private var remoteVideoTrack: VideoTrack? = null
+    private var inputDataChannel: DataChannel? = null
     private val pendingIceCandidates = mutableListOf<IceCandidate>()
 
     /** Attach a visible renderer owned by the approved viewing activity. */
@@ -115,6 +118,10 @@ class WebRtcPeerConnection(
     fun startAsCaller() {
         ensurePeer()
         val activePeer = peer ?: return
+        if (inputDataChannel == null) {
+            inputDataChannel = activePeer.createDataChannel("approved-input", DataChannel.Init())
+            inputDataChannel?.registerObserver(inputChannelObserver())
+        }
         activePeer.createOffer(object : SdpObserver {
             override fun onCreateSuccess(description: SessionDescription) {
                 activePeer.setLocalDescription(object : SdpObserver {
@@ -253,7 +260,13 @@ class WebRtcPeerConnection(
             override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) {}
             override fun onAddStream(stream: org.webrtc.MediaStream) {}
             override fun onRemoveStream(stream: org.webrtc.MediaStream) {}
-            override fun onDataChannel(channel: org.webrtc.DataChannel) {}
+            override fun onDataChannel(channel: DataChannel) {
+                inputDataChannel?.unregisterObserver()
+                inputDataChannel?.dispose()
+                inputDataChannel = channel
+                channel.registerObserver(inputChannelObserver())
+                onState("Secure peer data channel received; remote touch remains disabled until enabled on this phone")
+            }
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {
                 val track = receiver.track() as? VideoTrack
@@ -268,8 +281,28 @@ class WebRtcPeerConnection(
         if (peer == null) onState("Could not create peer connection")
     }
 
+    private fun inputChannelObserver() = object : DataChannel.Observer {
+        override fun onBufferedAmountChange(previousAmount: Long) = Unit
+        override fun onStateChange() {
+            onState("Remote input channel: " + (inputDataChannel?.state()?.name ?: "closed"))
+        }
+        override fun onMessage(buffer: DataChannel.Buffer) {
+            if (buffer.binary || buffer.data.remaining() > 1024) return
+            val bytes = ByteArray(buffer.data.remaining())
+            buffer.data.get(bytes)
+            val accepted = com.xnremote.app.RemoteAccessibilityService.receiveRemoteGesture(
+                String(bytes, StandardCharsets.UTF_8)
+            )
+            if (!accepted) onState("Remote touch command ignored: control is not enabled on this phone")
+        }
+    }
+
     fun close() {
         pendingIceCandidates.clear()
+        inputDataChannel?.unregisterObserver()
+        inputDataChannel?.close()
+        inputDataChannel?.dispose()
+        inputDataChannel = null
         stopScreenCapture()
         detachRemoteRenderer()
         remoteVideoTrack = null
