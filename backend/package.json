@@ -1,0 +1,15 @@
+{
+  "name": "xnremote-signaling",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Consent-based WebRTC signaling service for XN Remote",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
