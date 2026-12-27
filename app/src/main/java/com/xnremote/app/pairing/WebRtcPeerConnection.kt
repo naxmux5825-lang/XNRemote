@@ -9,6 +9,8 @@ import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoSink
 import org.json.JSONObject
 import org.webrtc.IceCandidate
 import org.webrtc.PeerConnection
@@ -36,7 +38,26 @@ class WebRtcPeerConnection(
     private var screenCapturer: ScreenCapturerAndroid? = null
     private var screenVideoSource: VideoSource? = null
     private var screenVideoTrack: VideoTrack? = null
+    private var remoteVideoSink: VideoSink? = null
     private val pendingIceCandidates = mutableListOf<IceCandidate>()
+
+    /** Attach a visible renderer owned by the approved viewing activity. */
+    fun attachRemoteRenderer(renderer: SurfaceViewRenderer) {
+        ensurePeer()
+        val egl = eglBase ?: run { onState("Video renderer is not ready"); return }
+        try {
+            renderer.init(egl.eglBaseContext, null)
+            renderer.setEnableHardwareScaler(true)
+            renderer.setMirror(false)
+            remoteVideoSink = renderer
+        } catch (error: Exception) {
+            onState("Could not initialize video renderer: " + (error.message ?: "unknown error"))
+        }
+    }
+
+    fun detachRemoteRenderer() {
+        remoteVideoSink = null
+    }
 
     /** Start capture only after Android screen-capture consent and foreground service start. */
     fun startScreenCapture(resultData: Intent) {
@@ -47,7 +68,7 @@ class WebRtcPeerConnection(
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")
             (appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-            eglBase = EglBase.create()
+            if (eglBase == null) eglBase = EglBase.create()
             surfaceTextureHelper = SurfaceTextureHelper.create("XNRemoteScreenCapture", eglBase!!.eglBaseContext)
             val source = activeFactory.createVideoSource(true)
             screenVideoSource = source
@@ -197,7 +218,7 @@ class WebRtcPeerConnection(
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
-        peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
+        if (eglBase == null) eglBase = EglBase.create()\n        peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 onState("ICE connection: $state")
@@ -218,7 +239,16 @@ class WebRtcPeerConnection(
             override fun onRemoveStream(stream: org.webrtc.MediaStream) {}
             override fun onDataChannel(channel: org.webrtc.DataChannel) {}
             override fun onRenegotiationNeeded() {}
-            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {}
+            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {
+                val track = receiver.track() as? VideoTrack
+                val sink = remoteVideoSink
+                if (track != null && sink != null) {
+                    track.addSink(sink)
+                    onState("Remote screen video track received")
+                } else if (track != null) {
+                    onState("Remote video received; open the viewer to display it")
+                }
+            }
         })
         if (peer == null) onState("Could not create peer connection")
     }
@@ -226,6 +256,7 @@ class WebRtcPeerConnection(
     fun close() {
         pendingIceCandidates.clear()
         stopScreenCapture()
+        remoteVideoSink = null
         peer?.close()
         peer?.dispose()
         peer = null
