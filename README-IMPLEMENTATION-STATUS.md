@@ -1,21 +1,30 @@
 # Implementation status
 
-## Included in this commit
-- Initial Android Gradle/Kotlin project structure.
-- Main screen with screen-share consent launch and Accessibility Settings shortcut.
-- Foreground service declaration for Android MediaProjection.
-- Accessibility service declaration with gesture capability.
+## Present in repository (prototype / unverified)
+- Android app structure and basic screens.
+- Android MediaProjection consent entry points and foreground-service declaration.
+- Accessibility service declaration and Settings shortcut.
+- Short-lived six-digit pairing-code flow in the signaling prototype.
+- WebSocket signaling relay for pairing approval and WebRTC offer/answer/ICE.
+- WebRTC peer-connection and screen-video-track experiments.
 
-## Not implemented yet
-- Device identity, QR/code pairing, authentication, and signaling backend.
-- Screen frame capture pipeline (VirtualDisplay/ImageReader) and WebRTC transport.
-- Remote gesture message protocol and session authorization.
-- Audio/video calls, participant consent workflow, and recording.
-- Reconnection/push notification service.
-- Automated tests, CI build, signed APK.
+## Not verified or not implemented as a working feature
+- No successful Gradle build or physical-device test has been recorded.
+- Remote screen viewing UI on the receiving phone.
+- Reliable screen-capture lifecycle on Android 14/15.
+- Remote touch/gesture command protocol and authorization.
+- Audio/video calling and participant-consented recording.
+- Authenticated device identities and persistent trusted-device records.
+- Firebase Cloud Messaging registration and push delivery.
+- Reconnect request/approval flow.
+- Production TLS deployment, TURN service, security review, and signed APK.
+
+## Trusted-device reconnect
+
+A consent-based design is documented in [TRUSTED-DEVICE-RECONNECT.md](docs/TRUSTED-DEVICE-RECONNECT.md). It is not yet functional. A push notification may request reconnection, but the phone owner must approve it. Force-stopped apps cannot be silently restarted. Trust never grants screen-capture consent or secure lock-screen access.
 
 ## Safety and platform constraints
-- Screen capture requires Android's system consent flow for each new capture session.
-- Accessibility must be enabled by the device owner in Android Settings.
+- Android's system consent is required for new MediaProjection capture sessions.
+- Accessibility must be enabled by the device owner and may be revoked.
 - Secure lock screens and protected content cannot be bypassed.
-- No hidden recording, stealth access, or covert persistence is supported.
+- No hidden recording, stealth access, hidden persistence, or covert control is supported.
