@@ -174,7 +174,7 @@ wss.on("connection", (ws, req) => {
       const validIce = msg.type !== "webrtc_ice" ||
         (typeof payload?.candidate === "string" && payload.candidate.length > 0 &&
          payload.candidate.length <= 2_048 &&
-         (payload.sdpMid === null || typeof payload.sdpMid === "string") &&
+         (payload.sdpMid == null || typeof payload.sdpMid === "string") &&
          Number.isInteger(payload.sdpMLineIndex) && payload.sdpMLineIndex >= 0);
       if (!validObject || !validSdp || !validIce) {
         send(ws, { type: "error", code: "INVALID_SIGNAL_PAYLOAD" });
