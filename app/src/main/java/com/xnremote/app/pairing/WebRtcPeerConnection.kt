@@ -1,6 +1,14 @@
 package com.xnremote.app.pairing
 
 import android.content.Context
+import android.content.Intent
+import android.util.DisplayMetrics
+import android.view.WindowManager
+import org.webrtc.EglBase
+import org.webrtc.ScreenCapturerAndroid
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
 import org.json.JSONObject
 import org.webrtc.IceCandidate
 import org.webrtc.PeerConnection
@@ -23,7 +31,50 @@ class WebRtcPeerConnection(
     private val appContext = context.applicationContext
     private var factory: PeerConnectionFactory? = null
     private var peer: PeerConnection? = null
+    private var eglBase: EglBase? = null
+    private var surfaceTextureHelper: SurfaceTextureHelper? = null
+    private var screenCapturer: ScreenCapturerAndroid? = null
+    private var screenVideoSource: VideoSource? = null
+    private var screenVideoTrack: VideoTrack? = null
 
+    /** Start capture only after Android screen-capture consent and foreground service start. */
+    fun startScreenCapture(resultData: Intent) {
+        ensurePeer()
+        if (screenCapturer != null) { onState("Screen capture is already active"); return }
+        val activeFactory = factory ?: run { onState("WebRTC factory is not ready"); return }
+        try {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            (appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+            eglBase = EglBase.create()
+            surfaceTextureHelper = SurfaceTextureHelper.create("XNRemoteScreenCapture", eglBase!!.eglBaseContext)
+            val source = activeFactory.createVideoSource(true)
+            screenVideoSource = source
+            val capturer = ScreenCapturerAndroid(resultData, object : android.media.projection.MediaProjection.Callback() {
+                override fun onStop() { onState("Android stopped screen capture"); stopScreenCapture() }
+            })
+            screenCapturer = capturer
+            capturer.initialize(surfaceTextureHelper, appContext, source.capturerObserver)
+            capturer.startCapture(metrics.widthPixels, metrics.heightPixels, 15)
+            val track = activeFactory.createVideoTrack("xnremote-screen", source)
+            screenVideoTrack = track
+            if (peer?.addTrack(track, listOf("xnremote-screen-stream")) == null) {
+                stopScreenCapture(); onState("Could not attach screen video track"); return
+            }
+            onState("Screen is being shared to the approved session")
+        } catch (error: Exception) {
+            stopScreenCapture(); onState("Could not start screen capture: " + (error.message ?: "unknown error"))
+        }
+    }
+
+    fun stopScreenCapture() {
+        try { screenCapturer?.stopCapture() } catch (_: Exception) {}
+        screenCapturer?.dispose(); screenCapturer = null
+        screenVideoTrack?.setEnabled(false); screenVideoTrack?.dispose(); screenVideoTrack = null
+        screenVideoSource?.dispose(); screenVideoSource = null
+        surfaceTextureHelper?.dispose(); surfaceTextureHelper = null
+        eglBase?.release(); eglBase = null
+    }
     fun startAsCaller() {
         ensurePeer()
         val activePeer = peer ?: return
@@ -150,6 +201,7 @@ class WebRtcPeerConnection(
     }
 
     fun close() {
+        stopScreenCapture()
         peer?.close()
         peer?.dispose()
         peer = null
