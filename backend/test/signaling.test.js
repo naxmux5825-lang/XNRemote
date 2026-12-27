@@ -104,6 +104,13 @@ test("signaling requires owner approval before relaying WebRTC messages", async 
   send(peer, { type: "webrtc_offer", payload: { sdp: "" } });
   assert.equal((await malformedPromise).code, "INVALID_SIGNAL_PAYLOAD");
 
+  const malformedIcePromise = nextMessage(peer, m => m.type === "error");
+  send(peer, {
+    type: "webrtc_ice",
+    payload: { candidate: "candidate:bad", sdpMid: "0", sdpMLineIndex: -1 }
+  });
+  assert.equal((await malformedIcePromise).code, "INVALID_SIGNAL_PAYLOAD");
+
   const notPairedPromise = nextMessage(peer, m => m.type === "error");
   send(peer, { type: "webrtc_offer", payload: { sdp: "must-not-relay-before-approval" } });
   assert.equal((await notPairedPromise).code, "NOT_PAIRED");
