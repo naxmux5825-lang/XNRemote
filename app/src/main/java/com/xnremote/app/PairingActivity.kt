@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
+import android.provider.Settings
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -26,6 +27,7 @@ class PairingActivity : Activity() {
     private var pendingCaptureIntent: Intent? = null
     private var peerConnection: com.xnremote.app.pairing.WebRtcPeerConnection? = null
     private lateinit var remoteVideoView: SurfaceViewRenderer
+    private var remoteTouchArmed = false
 
     private val bg = Color.rgb(9, 15, 29)
     private val card = Color.rgb(19, 29, 49)
@@ -121,6 +123,27 @@ class PairingActivity : Activity() {
         })
         shareCard.addView(makeText("On the sharing phone: grant permission, start sharing, then create the WebRTC offer. On the viewing phone: wait for the incoming offer.", 12f, muted, false)
             .apply { setPadding(0, dp(8), 0, 0) })
+        shareCard.addView(makeText("REMOTE TOUCH CONTROL", 11f, Color.rgb(116, 174, 255), true).apply {
+            setPadding(0, dp(18), 0, dp(4))
+        })
+        shareCard.addView(makeText("Remote gestures are off by default. Enable Accessibility manually in Android Settings, then arm control here only when you trust the connected device.", 12f, muted, false))
+        shareCard.addView(button("Open Accessibility Settings", false) {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }, params(top = 8))
+        shareCard.addView(button("Enable remote touch for this session", true) {
+            if (RemoteAccessibilityService.isRemoteControlArmed()) {
+                RemoteAccessibilityService.setRemoteControlArmed(false)
+                remoteTouchArmed = false
+                status.text = "Remote touch disabled"
+            } else if (RemoteAccessibilityService.isServiceConnected()) {
+                RemoteAccessibilityService.setRemoteControlArmed(true)
+                remoteTouchArmed = RemoteAccessibilityService.isRemoteControlArmed()
+                status.text = if (remoteTouchArmed) "Remote touch enabled for this approved session" else "Could not enable remote touch"
+            } else {
+                status.text = "First enable XN Remote Accessibility in Android Settings"
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }, params(top = 8))
         shareCard.addView(button("Request screen-share permission", false) {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
@@ -165,6 +188,8 @@ class PairingActivity : Activity() {
         statusCard.addView(status)
         content.addView(statusCard, params(top = 14))
         content.addView(button("End session", false) {
+            RemoteAccessibilityService.setRemoteControlArmed(false)
+            remoteTouchArmed = false
             peerConnection?.stopScreenCapture()
             pendingCaptureIntent = null
             stopService(Intent(this, ScreenCaptureService::class.java))
@@ -295,6 +320,8 @@ class PairingActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        RemoteAccessibilityService.setRemoteControlArmed(false)
+        remoteTouchArmed = false
         peerConnection?.detachRemoteRenderer()
         signaling?.close()
         signaling = null
