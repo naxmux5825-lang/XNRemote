@@ -22,6 +22,14 @@ import org.json.JSONObject
 import org.webrtc.SurfaceViewRenderer
 
 class PairingActivity : Activity() {
+    companion object {
+        const val EXTRA_ROLE = "xnremote.role"
+        const val ROLE_SHARE = "share"
+        const val ROLE_VIEW = "view"
+    }
+
+    private val isSharingRole: Boolean
+        get() = intent.getStringExtra(EXTRA_ROLE) != ROLE_VIEW
     private var signaling: SignalingClient? = null
     private lateinit var status: TextView
     private lateinit var codeInput: EditText
@@ -62,12 +70,21 @@ class PairingActivity : Activity() {
             setBackgroundColor(bg)
         }
 
-        content.addView(makeText("XN REMOTE  /  CONNECTION", 11f, Color.rgb(116, 174, 255), true))
-        content.addView(makeText("Pair a device", 29f, white, true).apply {
+        content.addView(makeText(
+            if (isSharingRole) "XN REMOTE  /  SHARE SCREEN" else "XN REMOTE  /  VIEW SCREEN",
+            11f, Color.rgb(116, 174, 255), true
+        ))
+        content.addView(makeText(
+            if (isSharingRole) "Share this phone" else "View other phone",
+            29f, white, true
+        ).apply {
             setPadding(0, dp(15), 0, dp(6))
         })
         content.addView(makeText(
-            "Connect using your secure signaling server, then confirm the other device before sharing.",
+            if (isSharingRole)
+                "Create a code. The other phone enters it, then you approve the connection before sharing."
+            else
+                "Connect to the server and enter the six-digit code shown on the phone being shared.",
             13f, muted, false
         ).apply { setLineSpacing(dp(3).toFloat(), 1f) })
 
@@ -92,9 +109,11 @@ class PairingActivity : Activity() {
         pairingCard.addView(makeText("2. PAIRING CODE", 11f, muted, true))
         pairingCard.addView(makeText("Create a code on one phone, or enter the code shown on the other phone.", 12f, muted, false)
             .apply { setPadding(0, dp(8), 0, dp(12)) })
-        pairingCard.addView(button("Create pairing code", true) {
+        val createCodeButton = button("Create pairing code", true) {
             signaling?.createPairing() ?: run { status.text = "Connect to your secure server first" }
-        })
+        }
+        pairingCard.addView(createCodeButton)
+        if (!isSharingRole) createCodeButton.visibility = android.view.View.GONE
         codeInput = makeInput("Enter 6-digit code").apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             gravity = Gravity.CENTER
@@ -102,11 +121,16 @@ class PairingActivity : Activity() {
             letterSpacing = 0.18f
         }
         pairingCard.addView(codeInput, params(top = 12))
-        pairingCard.addView(button("Join with code", false) {
+        val joinCodeButton = button("Join with code", false) {
             if (codeInput.text.length != 6) status.text = "Enter the 6-digit pairing code"
             else signaling?.joinPairing(codeInput.text.toString(), android.os.Build.MODEL ?: "Android device")
                 ?: run { status.text = "Connect to your secure server first" }
-        }, params(top = 10))
+        }
+        pairingCard.addView(joinCodeButton, params(top = 10))
+        if (isSharingRole) {
+            codeInput.visibility = android.view.View.GONE
+            joinCodeButton.visibility = android.view.View.GONE
+        }
         content.addView(pairingCard, params(top = 14))
 
         val approvalCard = card()
@@ -124,6 +148,7 @@ class PairingActivity : Activity() {
             else signaling?.reject(id)
         }, params(top = 8))
         content.addView(approvalCard, params(top = 14))
+        if (!isSharingRole) approvalCard.visibility = android.view.View.GONE
 
         val shareCard = card()
         shareCard.addView(makeText("4. SCREEN SHARING", 11f, muted, true))
@@ -231,6 +256,7 @@ class PairingActivity : Activity() {
             stopService(Intent(this, ScreenCaptureService::class.java))
         }, params(top = 8))
         content.addView(shareCard, params(top = 14))
+        if (!isSharingRole) shareCard.visibility = android.view.View.GONE
 
         val statusCard = card()
         statusCard.addView(makeText("CONNECTION STATUS", 11f, Color.rgb(116, 174, 255), true))
