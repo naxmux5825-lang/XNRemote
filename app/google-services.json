@@ -1,0 +1,17 @@
+{
+  "project_info": {
+    "project_number": "387880390073",
+    "project_id": "xn-remote",
+    "storage_bucket": "xn-remote.firebasestorage.app"
+  },
+  "client": [{
+    "client_info": {
+      "mobilesdk_app_id": "1:387880390073:android:e90a02ac200f7501d77a68",
+      "android_client_info": {"package_name": "com.xnremote.app"}
+    },
+    "oauth_client": [],
+    "api_key": [{"current_key": "AIzaSyBZcaUG_a8lGg2Bfq9HpSm3lLQLkymZQ9o"}],
+    "services": {"appinvite_service": {"other_platform_oauth_client": []}}
+  }],
+  "configuration_version": "1"
+}
