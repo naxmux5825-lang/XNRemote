@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.view.accessibility.AccessibilityEvent
+import android.os.SystemClock
 import org.json.JSONObject
 
 /**
@@ -12,6 +13,7 @@ import org.json.JSONObject
  * Only bounded tap/swipe gestures are accepted; no text, key, or content extraction.
  */
 class RemoteAccessibilityService : AccessibilityService() {
+    private var lastGestureAt = 0L
     override fun onServiceConnected() {
         super.onServiceConnected()
         activeService = this
@@ -28,6 +30,8 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     private fun performApprovedGesture(command: JSONObject): Boolean {
         if (!armed) return false
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastGestureAt < MIN_GESTURE_INTERVAL_MS) return false
         val width = resources.displayMetrics.widthPixels.toFloat()
         val height = resources.displayMetrics.heightPixels.toFloat()
         val type = command.optString("type")
@@ -44,13 +48,16 @@ class RemoteAccessibilityService : AccessibilityService() {
         }
         val duration = if (type == "swipe") command.optLong("durationMs", 350L).coerceIn(100L, 800L) else 60L
         val stroke = GestureDescription.StrokeDescription(path, 0L, duration)
-        return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        val accepted = dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        if (accepted) lastGestureAt = now
+        return accepted
     }
 
     private fun valid(value: Double, other: Double): Boolean =
         value.isFinite() && other.isFinite() && value in 0.0..1.0 && other in 0.0..1.0
 
     companion object {
+        private const val MIN_GESTURE_INTERVAL_MS = 65L
         @Volatile private var activeService: RemoteAccessibilityService? = null
         @Volatile private var armed = false
 
