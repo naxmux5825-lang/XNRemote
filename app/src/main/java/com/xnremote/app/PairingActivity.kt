@@ -130,7 +130,19 @@ class PairingActivity : Activity() {
             val peer = peerConnection
             if (token == null) status.text = "Request screen-share permission first"
             else if (peer == null) status.text = "Approve pairing first"
-            else peer.startScreenCapture(token)
+            else {
+                val serviceIntent = Intent(this, ScreenCaptureService::class.java)
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+                    else startService(serviceIntent)
+                    peer.startScreenCapture(token)
+                    pendingCaptureIntent = null
+                    status.text = "Screen sharing started. Press Stop screen sharing to end it."
+                } catch (error: Exception) {
+                    stopService(serviceIntent)
+                    status.text = "Could not start screen sharing: " + (error.message ?: "unknown error")
+                }
+            }
         }, params(top = 8))
         shareCard.addView(button("Start WebRTC negotiation / create offer", true) {
             peerConnection?.startAsCaller() ?: run { status.text = "Approve pairing first" }
@@ -211,9 +223,7 @@ class PairingActivity : Activity() {
         if (requestCode == captureRequestCode) {
             if (resultCode == RESULT_OK && data != null) {
                 pendingCaptureIntent = data
-                val serviceIntent = Intent(this, ScreenCaptureService::class.java)
-                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
-                status.text = "Permission granted. Pair and approve the other device before sharing."
+                status.text = "Screen-share permission granted. Pair and approve the other device, then press Share screen."
             } else status.text = "Screen sharing permission was not granted"
         }
     }
@@ -267,6 +277,7 @@ class PairingActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        peerConnection?.detachRemoteRenderer()
         signaling?.close()
         signaling = null
         peerConnection?.close()
