@@ -36,6 +36,7 @@ class WebRtcPeerConnection(
     private var screenCapturer: ScreenCapturerAndroid? = null
     private var screenVideoSource: VideoSource? = null
     private var screenVideoTrack: VideoTrack? = null
+    private val pendingIceCandidates = mutableListOf<IceCandidate>()
 
     /** Start capture only after Android screen-capture consent and foreground service start. */
     fun startScreenCapture(resultData: Intent) {
@@ -105,6 +106,7 @@ class WebRtcPeerConnection(
         val offer = SessionDescription(SessionDescription.Type.OFFER, sdp)
         activePeer.setRemoteDescription(object : SdpObserver {
             override fun onSetSuccess() {
+                flushPendingIceCandidates()
                 activePeer.createAnswer(object : SdpObserver {
                     override fun onCreateSuccess(description: SessionDescription) {
                         activePeer.setLocalDescription(object : SdpObserver {
@@ -137,7 +139,10 @@ class WebRtcPeerConnection(
             return
         }
         activePeer.setRemoteDescription(object : SdpObserver {
-            override fun onSetSuccess() = onState("Remote answer applied")
+            override fun onSetSuccess() {
+                flushPendingIceCandidates()
+                onState("Remote answer applied")
+            }
             override fun onSetFailure(error: String) = onState("Could not apply remote answer: $error")
             override fun onCreateSuccess(description: SessionDescription) {}
             override fun onCreateFailure(error: String) {}
@@ -154,8 +159,26 @@ class WebRtcPeerConnection(
             onState("Ignored invalid ICE candidate")
             return
         }
-        if (peer?.addIceCandidate(candidate) != true) {
+        val activePeer = peer
+        if (activePeer == null || activePeer.remoteDescription == null) {
+            // ICE may arrive before the SDP offer/answer over the signaling socket.
+            pendingIceCandidates.add(candidate)
+            return
+        }
+        if (!activePeer.addIceCandidate(candidate)) {
             onState("ICE candidate could not be added")
+        }
+    }
+
+    private fun flushPendingIceCandidates() {
+        val activePeer = peer ?: return
+        if (activePeer.remoteDescription == null) return
+        val queued = pendingIceCandidates.toList()
+        pendingIceCandidates.clear()
+        queued.forEach { candidate ->
+            if (!activePeer.addIceCandidate(candidate)) {
+                onState("A queued ICE candidate could not be added")
+            }
         }
     }
 
@@ -201,6 +224,7 @@ class WebRtcPeerConnection(
     }
 
     fun close() {
+        pendingIceCandidates.clear()
         stopScreenCapture()
         peer?.close()
         peer?.dispose()
