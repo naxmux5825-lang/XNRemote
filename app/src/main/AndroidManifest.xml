@@ -18,6 +18,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Required: MainActivity launches this screen from Pair another device. -->
+        <activity
+            android:name=".PairingActivity"
+            android:exported="false" />
+
         <service
             android:name=".notifications.ReconnectMessagingService"
             android:exported="false">
