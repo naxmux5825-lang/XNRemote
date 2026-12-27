@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -15,7 +14,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
-    private val captureRequestCode = 4101
     private lateinit var statusText: TextView
 
     private val bg = Color.rgb(9, 15, 29)
@@ -106,11 +104,6 @@ class MainActivity : Activity() {
             startActivity(Intent(this, PairingActivity::class.java))
         }, marginParams(top = 12, bottom = 10))
 
-        content.addView(secondaryButton("Start screen sharing", "▣") {
-            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
-        }, marginParams(bottom = 10))
-
         content.addView(sectionTitle("DEVICE SETTINGS").apply {
             setPadding(0, dp(22), 0, dp(10))
         })
@@ -187,16 +180,4 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    @Deprecated("Deprecated by Android; retained for compatibility with the starter flow")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == captureRequestCode && resultCode == RESULT_OK && data != null) {
-            val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
-                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
-                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
-            }
-            startForegroundService(serviceIntent)
-            statusText.text = "Screen sharing requested"
-        }
-    }
 }
