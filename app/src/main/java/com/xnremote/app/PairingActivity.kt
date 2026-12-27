@@ -73,7 +73,10 @@ class PairingActivity : Activity() {
 
         val serverCard = card()
         serverCard.addView(makeText("1. SECURE SERVER", 11f, muted, true))
-        val serverInput = makeInput("Secure server URL (wss://...)")
+        val serverInput = makeInput("Secure server URL (wss://...)").apply {
+            setText("wss://xnremote.onrender.com")
+            setSelection(text.length)
+        }
         serverCard.addView(serverInput, params(top = 12))
         serverCard.addView(button("Connect to server", true) {
             signaling?.close()
