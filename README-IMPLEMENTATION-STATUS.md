@@ -1,5 +1,9 @@
 # Implementation status
 
+## Build automation
+- GitHub Actions workflow: `.github/workflows/android-build.yml` builds the debug APK and uploads it as an artifact when the workflow runs.
+- CI status must be checked in the repository's Actions tab; adding the workflow does not itself prove that the Android project compiles.
+
 ## Present in repository (prototype / unverified)
 - Android app structure and basic screens.
 - Android MediaProjection consent entry points and foreground-service declaration.
