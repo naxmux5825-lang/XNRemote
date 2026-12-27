@@ -162,8 +162,13 @@ class PairingActivity : Activity() {
         statusCard.addView(status)
         content.addView(statusCard, params(top = 14))
         content.addView(button("End session", false) {
+            peerConnection?.stopScreenCapture()
+            pendingCaptureIntent = null
+            stopService(Intent(this, ScreenCaptureService::class.java))
             signaling?.endSession()
-            status.text = "Session ended"
+            peerConnection?.close()
+            peerConnection = null
+            status.text = "Session ended. Screen sharing stopped."
         }, params(top = 14))
         content.addView(button("Back to home", false) { finish() }, params(top = 8))
         content.addView(makeText("Pairing requires the other device owner's approval.", 11f, muted, false).apply {
@@ -282,6 +287,7 @@ class PairingActivity : Activity() {
         signaling = null
         peerConnection?.close()
         peerConnection = null
+        stopService(Intent(this, ScreenCaptureService::class.java))
         if (::remoteVideoView.isInitialized) {
             remoteVideoView.release()
         }
