@@ -52,7 +52,11 @@ class MainActivity : Activity() {
         }
         root.addView(status, matchWrap())
 
-        root.addView(actionButton("Pair another device") {\n            startActivity(Intent(this, PairingActivity::class.java))\n        }, matchWrap())\n\n        root.addView(actionButton("Start screen sharing") {
+        root.addView(actionButton("Pair another device") {
+            startActivity(Intent(this, PairingActivity::class.java))
+        }, matchWrap())
+
+        root.addView(actionButton("Start screen sharing") {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
         }, matchWrap())
