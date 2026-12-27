@@ -5,6 +5,7 @@ plugins {
 }
 
 android {
+    buildFeatures { buildConfig = true }
     namespace = "com.xnremote.app"
     compileSdk = 35
 
@@ -14,6 +15,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "TURN_URL", "\"${providers.gradleProperty("TURN_URL").orElse("").get()}\"")
+        buildConfigField("String", "TURN_USERNAME", "\"${providers.gradleProperty("TURN_USERNAME").orElse("").get()}\"")
+        buildConfigField("String", "TURN_CREDENTIAL", "\"${providers.gradleProperty("TURN_CREDENTIAL").orElse("").get()}\"")
     }
 
     buildTypes {
