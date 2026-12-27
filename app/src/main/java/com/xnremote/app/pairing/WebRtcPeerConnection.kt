@@ -234,9 +234,21 @@ class WebRtcPeerConnection(
             )
             factory = PeerConnectionFactory.builder().createPeerConnectionFactory()
         }
-        val iceServers = listOf(
+        val iceServers = mutableListOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
         )
+        val turnUrl = com.xnremote.app.BuildConfig.TURN_URL.trim()
+        val turnUsername = com.xnremote.app.BuildConfig.TURN_USERNAME
+        val turnCredential = com.xnremote.app.BuildConfig.TURN_CREDENTIAL
+        if ((turnUrl.startsWith("turn:") || turnUrl.startsWith("turns:")) &&
+            turnUsername.isNotBlank() && turnCredential.isNotBlank()) {
+            iceServers.add(
+                PeerConnection.IceServer.builder(turnUrl)
+                    .setUsername(turnUsername)
+                    .setPassword(turnCredential)
+                    .createIceServer()
+            )
+        }
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
