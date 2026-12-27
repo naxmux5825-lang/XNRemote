@@ -1,6 +1,8 @@
 package com.xnremote.app
 
 import android.app.Activity
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -15,6 +17,8 @@ class PairingActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var codeInput: EditText
     private var pendingRequestId: String? = null
+    private val captureRequestCode = 4102
+    private var pendingCaptureIntent: Intent? = null
     private var peerConnection: com.xnremote.app.pairing.WebRtcPeerConnection? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,7 +97,25 @@ class PairingActivity : Activity() {
             else signaling?.reject(id)
         }, matchWrap())
 
-        root.addView(actionButton("Start WebRTC negotiation") {\n            peerConnection?.startAsCaller() ?: run { status.text = "Approve pairing first" }\n        }, matchWrap())\n\n        root.addView(actionButton("End session") {
+        root.addView(actionButton("Start WebRTC negotiation") {\n            peerConnection?.startAsCaller() ?: run { status.text = "Approve pairing first" }\n        }, matchWrap())\n\n        root.addView(actionButton("Request screen-share permission") {
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
+        }, matchWrap())
+
+        root.addView(actionButton("Share screen to paired device") {
+            val token = pendingCaptureIntent
+            val peer = peerConnection
+            if (token == null) status.text = "Request screen-share permission first"
+            else if (peer == null) status.text = "Approve pairing first"
+            else peer.startScreenCapture(token)
+        }, matchWrap())
+
+        root.addView(actionButton("Stop screen sharing") {
+            peerConnection?.stopScreenCapture()
+            pendingCaptureIntent = null
+            stopService(Intent(this, ScreenCaptureService::class.java))
+        }, matchWrap())
+        root.addView(actionButton("End session") {
             signaling?.endSession()
         }, matchWrap())
 
@@ -122,6 +144,18 @@ class PairingActivity : Activity() {
         }
     }
 
+    @Deprecated("Android screen-capture consent callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == captureRequestCode) {
+            if (resultCode == RESULT_OK && data != null) {
+                pendingCaptureIntent = data
+                val serviceIntent = Intent(this, ScreenCaptureService::class.java)
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+                status.text = "Permission granted. Pair and approve the other device before sharing."
+            } else status.text = "Screen sharing permission was not granted"
+        }
+    }
     private fun actionButton(label: String, action: () -> Unit) =
         Button(this).apply {
             text = label
