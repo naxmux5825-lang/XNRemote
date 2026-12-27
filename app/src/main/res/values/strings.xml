@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">XN Remote</string>
+    <string name="accessibility_service_description">Allows XN Remote to perform user-approved accessibility gestures during an active remote assistance session.</string>
+</resources>
