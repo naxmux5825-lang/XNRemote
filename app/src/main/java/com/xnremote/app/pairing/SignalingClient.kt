@@ -55,7 +55,7 @@ class SignalingClient(
                     }
                     retryCount = 0
                 }
-                onStatus("Connected to signaling server. If a session was interrupted, pair the devices again.")
+                onStatus("Signaling server connected. If the network interrupted your session, create a new pairing code and have the other phone join again.")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
