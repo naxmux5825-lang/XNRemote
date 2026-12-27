@@ -277,18 +277,20 @@ class PairingActivity : Activity() {
             "session_ended" -> {
                 RemoteAccessibilityService.setRemoteControlArmed(false)
                 remoteTouchArmed = false
-                peerConnection?.stopScreenCapture()
+                peerConnection?.close()
+                peerConnection = null
                 pendingCaptureIntent = null
                 stopService(Intent(this, ScreenCaptureService::class.java))
-                status.text = "Session ended. Screen sharing stopped."
+                status.text = "Session ended. Remote control and screen sharing stopped."
             }
             "peer_disconnected" -> {
                 RemoteAccessibilityService.setRemoteControlArmed(false)
                 remoteTouchArmed = false
-                peerConnection?.stopScreenCapture()
+                peerConnection?.close()
+                peerConnection = null
                 pendingCaptureIntent = null
                 stopService(Intent(this, ScreenCaptureService::class.java))
-                status.text = "The other device disconnected. Screen sharing stopped."
+                status.text = "The other device disconnected. Remote control and screen sharing stopped."
             }
             "error" -> status.text = "Server error: " + event.optString("code")
             else -> status.text = "Server event: " + event.optString("type")
