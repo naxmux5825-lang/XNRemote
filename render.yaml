@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: xnremote-signaling
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
