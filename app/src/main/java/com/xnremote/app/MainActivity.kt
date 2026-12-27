@@ -7,33 +7,33 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
-    private lateinit var statusText: TextView
-
-    private val bg = Color.rgb(9, 15, 29)
-    private val panel = Color.rgb(19, 29, 49)
-    private val muted = Color.rgb(157, 174, 199)
-    private val blue = Color.rgb(48, 123, 255)
+    private val bg = Color.rgb(246, 248, 252)
+    private val ink = Color.rgb(30, 42, 58)
+    private val muted = Color.rgb(111, 125, 145)
+    private val blue = Color.rgb(43, 116, 238)
+    private val green = Color.rgb(22, 157, 119)
     private val white = Color.WHITE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
-        window.decorView.systemUiVisibility = 0
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         render()
     }
 
     private fun render() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(24), dp(22), dp(30))
+            setPadding(dp(20), dp(24), dp(20), dp(28))
             setBackgroundColor(bg)
         }
         val scroll = ScrollView(this).apply {
@@ -42,122 +42,109 @@ class MainActivity : Activity() {
             addView(content)
         }
 
-        val brandRow = LinearLayout(this).apply {
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val logo = TextView(this).apply {
+        header.addView(TextView(this).apply {
             text = "XN"
             textSize = 20f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(white)
-            background = rounded(blue, 16)
-            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
-        }
-        brandRow.addView(logo)
+            background = rounded(blue, 14)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        })
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), 0, 0, 0)
+            setPadding(dp(12), 0, 0, 0)
+            addView(text("XN Remote", 20f, ink, true))
+            addView(text("Remote access made simple", 12f, muted, false))
         }
-        brand.addView(text("XN REMOTE", 19f, white, true))
-        brand.addView(text("SECURE DEVICE ASSISTANCE", 10f, muted, true).apply {
-            letterSpacing = 0.12f
-            setPadding(0, dp(3), 0, 0)
+        header.addView(brand)
+        content.addView(header)
+
+        content.addView(text("Remote Desk", 27f, ink, true).apply {
+            setPadding(0, dp(30), 0, dp(5))
         })
-        brandRow.addView(brand)
-        content.addView(brandRow)
+        content.addView(text("Connect to another Android device or share this screen.", 14f, muted, false))
 
-        val heading = text("Control,\nwith confidence.", 30f, white, true).apply {
-            setPadding(0, dp(34), 0, dp(8))
-        }
-        content.addView(heading)
-        content.addView(text("Connect to another Android device securely.", 14f, muted, false))
-
-        val statusCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 22)
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            layoutParams = marginParams(top = 26, bottom = 22)
-        }
-        val statusHead = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val dot = TextView(this).apply {
-            text = "●"
-            textSize = 12f
-            setTextColor(Color.rgb(255, 183, 77))
-        }
-        statusHead.addView(dot)
-        statusHead.addView(text("  DEVICE STATUS", 11f, muted, true))
-        statusCard.addView(statusHead)
-        statusText = text("Not connected", 20f, white, true).apply {
-            setPadding(0, dp(12), 0, dp(5))
-        }
-        statusCard.addView(statusText)
-        statusCard.addView(text("Pair a device to start a session.", 13f, muted, false))
-        content.addView(statusCard)
-
-        content.addView(sectionTitle("GET STARTED"))
-        content.addView(primaryButton("Pair another device", "＋") {
-            startActivity(Intent(this, PairingActivity::class.java))
-        }, marginParams(top = 12, bottom = 10))
-
-        content.addView(sectionTitle("DEVICE SETTINGS").apply {
-            setPadding(0, dp(22), 0, dp(10))
+        val remoteCard = card()
+        remoteCard.addView(text("REMOTE DESK", 11f, blue, true))
+        remoteCard.addView(text("Enter the remote device ID", 18f, ink, true).apply {
+            setPadding(0, dp(8), 0, dp(12))
         })
-        content.addView(secondaryButton("Set up accessibility", "◉") {
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }, marginParams(bottom = 10))
-        content.addView(secondaryButton("Stop screen sharing", "■") {
-            stopService(Intent(this, ScreenCaptureService::class.java))
-            statusText.text = "Screen sharing stopped"
-        }, marginParams(bottom = 18))
+        val remoteId = EditText(this).apply {
+            hint = "Enter 6-digit access code"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            textSize = 18f
+            gravity = Gravity.CENTER
+            letterSpacing = 0.16f
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setPadding(dp(14), dp(15), dp(14), dp(15))
+            background = rounded(Color.rgb(242, 246, 252), 12)
+        }
+        remoteCard.addView(remoteId)
+        remoteCard.addView(actionButton("Connect", blue) {
+            val code = remoteId.text.toString().trim()
+            if (code.length != 6) {
+                remoteId.error = "Enter the 6-digit code"
+            } else {
+                startActivity(Intent(this, PairingActivity::class.java)
+                    .putExtra(PairingActivity.EXTRA_ROLE, PairingActivity.ROLE_VIEW)
+                    .putExtra(PairingActivity.EXTRA_REMOTE_CODE, code))
+            }
+        }, margin(top = 12))
+        content.addView(remoteCard, margin(top = 22))
+
+        val thisDevice = card()
+        thisDevice.addView(text("THIS DEVICE", 11f, green, true))
+        thisDevice.addView(text("Share your screen", 19f, ink, true).apply {
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        thisDevice.addView(text("Create a temporary access code and approve each incoming connection.", 13f, muted, false))
+        thisDevice.addView(actionButton("Share this device", green) {
+            startActivity(Intent(this, PairingActivity::class.java)
+                .putExtra(PairingActivity.EXTRA_ROLE, PairingActivity.ROLE_SHARE))
+        }, margin(top = 14))
+        content.addView(thisDevice, margin(top = 14))
 
         val privacy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(Color.rgb(15, 25, 43), 18)
-            setPadding(dp(16), dp(15), dp(16), dp(15))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.rgb(232, 240, 251), 14)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        privacy.addView(text("YOUR PRIVACY MATTERS", 11f, Color.rgb(116, 174, 255), true))
-        privacy.addView(text(
-            "Screen sharing starts only after you approve Android's system prompt. Never approve a connection you do not recognize.",
-            12f, muted, false
-        ).apply { setPadding(0, dp(7), 0, 0); setLineSpacing(dp(3).toFloat(), 1f) })
-        content.addView(privacy)
-        content.addView(text("XN Remote • Device assistance", 11f, muted, false).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(24), 0, 0)
-        })
+        privacy.addView(text("🔒", 20f, blue, true))
+        privacy.addView(text("  Secure by consent\n  Screen sharing starts only after the device owner approves.", 12f, muted, false))
+        content.addView(privacy, margin(top = 18))
+        content.addView(actionButton("Stop screen sharing", Color.rgb(83, 96, 115)) {
+            stopService(Intent(this, ScreenCaptureService::class.java))
+        }, margin(top = 14))
         setContentView(scroll)
     }
 
-    private fun sectionTitle(value: String) = text(value, 11f, muted, true).apply {
-        letterSpacing = 0.13f
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(white, 18)
+        setPadding(dp(17), dp(18), dp(17), dp(18))
+        elevation = dp(2).toFloat()
     }
 
-    private fun primaryButton(label: String, symbol: String, action: () -> Unit) =
-        makeButton(label, symbol, blue, white, action)
-
-    private fun secondaryButton(label: String, symbol: String, action: () -> Unit) =
-        makeButton(label, symbol, panel, white, action)
-
-    private fun makeButton(label: String, symbol: String, color: Int, foreground: Int, action: () -> Unit): Button {
-        return Button(this).apply {
-            text = "$symbol   $label"
-            textSize = 15f
+    private fun actionButton(label: String, color: Int, action: () -> Unit) =
+        Button(this).apply {
+            text = label
             isAllCaps = false
+            textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(foreground)
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(color, 16)
-            minHeight = dp(58)
-            setPadding(dp(18), 0, dp(18), 0)
+            setTextColor(white)
+            minHeight = dp(52)
+            background = rounded(color, 13)
             stateListAnimator = null
             setOnClickListener { action() }
         }
-    }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean) =
         TextView(this).apply {
@@ -172,12 +159,9 @@ class MainActivity : Activity() {
         cornerRadius = dp(radius).toFloat()
     }
 
-    private fun marginParams(top: Int = 0, bottom: Int = 0) =
-        LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(top)
-            bottomMargin = dp(bottom)
-        }
+    private fun margin(top: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply {
+        topMargin = dp(top)
+    }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
 }
