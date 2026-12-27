@@ -29,6 +29,16 @@ const pairingsByCode = new Map();
 const pairingsById = new Map();
 const attempts = new Map();
 
+// Detect half-open mobile connections when a network drops without a clean TCP close.
+const heartbeat = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws.isAlive === false) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 25_000);
+heartbeat.unref();
+
 function randomCode() {
   return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
@@ -79,6 +89,8 @@ setInterval(cleanExpired, 10_000).unref();
 wss.on("connection", (ws, req) => {
   const ip = clientIp(req);
   const client = { id: crypto.randomUUID(), ws, ip, pairingId: null };
+  ws.isAlive = true;
+  ws.on("pong", () => { ws.isAlive = true; });
   clients.set(client.id, client);
 
   ws.on("message", (raw) => {
