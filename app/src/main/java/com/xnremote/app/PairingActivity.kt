@@ -131,7 +131,10 @@ class PairingActivity : Activity() {
             if (token == null) status.text = "Request screen-share permission first"
             else if (peer == null) status.text = "Approve pairing first"
             else {
-                val serviceIntent = Intent(this, ScreenCaptureService::class.java)
+                val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, RESULT_OK)
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, token)
+                }
                 try {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
                     else startService(serviceIntent)
@@ -215,8 +218,18 @@ class PairingActivity : Activity() {
             }
             "pairing_rejected" -> status.text = "The other device rejected the request"
             "pairing_expired" -> status.text = "Pairing code expired"
-            "session_ended" -> status.text = "Session ended"
-            "peer_disconnected" -> status.text = "The other device disconnected"
+            "session_ended" -> {
+                peerConnection?.stopScreenCapture()
+                pendingCaptureIntent = null
+                stopService(Intent(this, ScreenCaptureService::class.java))
+                status.text = "Session ended. Screen sharing stopped."
+            }
+            "peer_disconnected" -> {
+                peerConnection?.stopScreenCapture()
+                pendingCaptureIntent = null
+                stopService(Intent(this, ScreenCaptureService::class.java))
+                status.text = "The other device disconnected. Screen sharing stopped."
+            }
             "error" -> status.text = "Server error: " + event.optString("code")
             else -> status.text = "Server event: " + event.optString("type")
         }
