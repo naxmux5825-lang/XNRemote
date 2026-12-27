@@ -39,6 +39,7 @@ class WebRtcPeerConnection(
     private var screenVideoSource: VideoSource? = null
     private var screenVideoTrack: VideoTrack? = null
     private var remoteVideoSink: VideoSink? = null
+    private var remoteVideoTrack: VideoTrack? = null
     private val pendingIceCandidates = mutableListOf<IceCandidate>()
 
     /** Attach a visible renderer owned by the approved viewing activity. */
@@ -50,12 +51,15 @@ class WebRtcPeerConnection(
             renderer.setEnableHardwareScaler(true)
             renderer.setMirror(false)
             remoteVideoSink = renderer
+            remoteVideoTrack?.addSink(renderer)
         } catch (error: Exception) {
             onState("Could not initialize video renderer: " + (error.message ?: "unknown error"))
         }
     }
 
     fun detachRemoteRenderer() {
+        val sink = remoteVideoSink
+        if (sink != null) remoteVideoTrack?.removeSink(sink)
         remoteVideoSink = null
     }
 
@@ -95,7 +99,6 @@ class WebRtcPeerConnection(
         screenVideoTrack?.setEnabled(false); screenVideoTrack?.dispose(); screenVideoTrack = null
         screenVideoSource?.dispose(); screenVideoSource = null
         surfaceTextureHelper?.dispose(); surfaceTextureHelper = null
-        eglBase?.release(); eglBase = null
     }
     fun startAsCaller() {
         ensurePeer()
@@ -242,12 +245,11 @@ class WebRtcPeerConnection(
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {
                 val track = receiver.track() as? VideoTrack
-                val sink = remoteVideoSink
-                if (track != null && sink != null) {
-                    track.addSink(sink)
-                    onState("Remote screen video track received")
-                } else if (track != null) {
-                    onState("Remote video received; open the viewer to display it")
+                if (track != null) {
+                    remoteVideoTrack?.let { old -> remoteVideoSink?.let(old::removeSink) }
+                    remoteVideoTrack = track
+                    remoteVideoSink?.let(track::addSink)
+                    onState(if (remoteVideoSink != null) "Remote screen video track received" else "Remote video received; viewer renderer is not attached yet")
                 }
             }
         })
@@ -257,12 +259,15 @@ class WebRtcPeerConnection(
     fun close() {
         pendingIceCandidates.clear()
         stopScreenCapture()
-        remoteVideoSink = null
+        detachRemoteRenderer()
+        remoteVideoTrack = null
         peer?.close()
         peer?.dispose()
         peer = null
         factory?.dispose()
         factory = null
+        eglBase?.release()
+        eglBase = null
     }
 }
 
