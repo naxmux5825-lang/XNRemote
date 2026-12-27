@@ -77,7 +77,11 @@ class WebRtcPeerConnection(
             val source = activeFactory.createVideoSource(true)
             screenVideoSource = source
             val capturer = ScreenCapturerAndroid(resultData, object : android.media.projection.MediaProjection.Callback() {
-                override fun onStop() { onState("Android stopped screen capture"); stopScreenCapture() }
+                override fun onStop() {
+                    onState("Android stopped screen capture")
+                    stopScreenCapture()
+                    appContext.stopService(Intent(appContext, com.xnremote.app.ScreenCaptureService::class.java))
+                }
             })
             screenCapturer = capturer
             capturer.initialize(surfaceTextureHelper, appContext, source.capturerObserver)
@@ -94,11 +98,19 @@ class WebRtcPeerConnection(
     }
 
     fun stopScreenCapture() {
-        try { screenCapturer?.stopCapture() } catch (_: Exception) {}
-        screenCapturer?.dispose(); screenCapturer = null
-        screenVideoTrack?.setEnabled(false); screenVideoTrack?.dispose(); screenVideoTrack = null
-        screenVideoSource?.dispose(); screenVideoSource = null
-        surfaceTextureHelper?.dispose(); surfaceTextureHelper = null
+        // Clear the reference before stopCapture(): MediaProjection may invoke onStop
+        // synchronously, and the callback must not recursively stop the same capturer.
+        val capturer = screenCapturer
+        screenCapturer = null
+        try { capturer?.stopCapture() } catch (_: Exception) {}
+        try { capturer?.dispose() } catch (_: Exception) {}
+        screenVideoTrack?.setEnabled(false)
+        screenVideoTrack?.dispose()
+        screenVideoTrack = null
+        screenVideoSource?.dispose()
+        screenVideoSource = null
+        surfaceTextureHelper?.dispose()
+        surfaceTextureHelper = null
     }
     fun startAsCaller() {
         ensurePeer()
