@@ -1,4 +1,4 @@
-name: Android debug build
+name: Android and signaling tests
 
 on:
   push:
@@ -10,7 +10,26 @@ permissions:
   contents: read
 
 jobs:
-  assemble-debug:
+  signaling-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        run: npm install
+      - name: Run signaling integration tests
+        run: npm test
+
+  android-debug:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
