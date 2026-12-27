@@ -82,12 +82,6 @@ wss.on("connection", (ws, req) => {
   clients.set(client.id, client);
 
   ws.on("message", (raw) => {
-    if (!allowedAttempt(ip)) {
-      send(ws, { type: "error", code: "RATE_LIMITED" });
-      ws.close(1008, "Rate limited");
-      return;
-    }
-
     let msg;
     try {
       msg = JSON.parse(raw.toString());
@@ -99,6 +93,14 @@ wss.on("connection", (ws, req) => {
     if (!msg || typeof msg.type !== "string") {
       send(ws, { type: "error", code: "INVALID_MESSAGE" });
       return;
+    }
+
+    if (msg.type === "create_pairing" || msg.type === "join_pairing") {
+      if (!allowedAttempt(ip)) {
+        send(ws, { type: "error", code: "RATE_LIMITED" });
+        ws.close(1008, "Rate limited");
+        return;
+      }
     }
 
     if (msg.type === "create_pairing") {
