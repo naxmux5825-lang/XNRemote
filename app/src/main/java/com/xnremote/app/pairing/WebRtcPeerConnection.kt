@@ -40,6 +40,9 @@ class WebRtcPeerConnection(
     private var screenCapturer: ScreenCapturerAndroid? = null
     private var screenVideoSource: VideoSource? = null
     private var screenVideoTrack: VideoTrack? = null
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var captureFps = 15
     private var remoteVideoSink: VideoSink? = null
     private var remoteVideoTrack: VideoTrack? = null
     private var inputDataChannel: DataChannel? = null
@@ -88,7 +91,10 @@ class WebRtcPeerConnection(
             })
             screenCapturer = capturer
             capturer.initialize(surfaceTextureHelper, appContext, source.capturerObserver)
-            capturer.startCapture(metrics.widthPixels, metrics.heightPixels, 15)
+            captureWidth = metrics.widthPixels
+            captureHeight = metrics.heightPixels
+            captureFps = 15
+            capturer.startCapture(captureWidth, captureHeight, captureFps)
             val track = activeFactory.createVideoTrack("xnremote-screen", source)
             screenVideoTrack = track
             if (peer?.addTrack(track, listOf("xnremote-screen-stream")) == null) {
@@ -98,6 +104,29 @@ class WebRtcPeerConnection(
         } catch (error: Exception) {
             stopScreenCapture(); onState("Could not start screen capture: " + (error.message ?: "unknown error"))
         }
+    }
+
+    /** Change capture size while sharing; MediaProjection remains active. */
+    fun changeScreenCaptureQuality(maxLongEdge: Int, fps: Int = 15) {
+        val capturer = screenCapturer ?: run { onState("Start screen sharing before changing quality"); return }
+        if (maxLongEdge !in setOf(1920, 1280, 854, 640)) { onState("Unsupported screen resolution preset"); return }
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        val sourceLong = maxOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1)
+        val sourceShort = minOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1)
+        val scale = minOf(1f, maxLongEdge.toFloat() / sourceLong.toFloat())
+        var width = (sourceShort * scale).toInt().coerceAtLeast(2)
+        var height = (sourceLong * scale).toInt().coerceAtLeast(2)
+        width -= width % 2
+        height -= height % 2
+        try {
+            capturer.changeCaptureFormat(width, height, fps.coerceIn(10, 20))
+            captureWidth = width
+            captureHeight = height
+            captureFps = fps.coerceIn(10, 20)
+            onState("Screen quality changed to ${width}×${height} at ${captureFps} FPS")
+        } catch (error: Exception) { onState("Could not change screen quality: " + (error.message ?: "unknown error")) }
     }
 
     fun stopScreenCapture() {
