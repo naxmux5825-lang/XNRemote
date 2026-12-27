@@ -167,6 +167,19 @@ wss.on("connection", (ws, req) => {
 
     const relayTypes = new Set(["webrtc_offer", "webrtc_answer", "webrtc_ice"]);
     if (relayTypes.has(msg.type)) {
+      const payload = msg.payload;
+      const validObject = payload && typeof payload === "object" && !Array.isArray(payload);
+      const validSdp = (msg.type !== "webrtc_offer" && msg.type !== "webrtc_answer") ||
+        (typeof payload?.sdp === "string" && payload.sdp.length > 0 && payload.sdp.length <= 12_000);
+      const validIce = msg.type !== "webrtc_ice" ||
+        (typeof payload?.candidate === "string" && payload.candidate.length > 0 &&
+         payload.candidate.length <= 2_048 &&
+         (payload.sdpMid === null || typeof payload.sdpMid === "string") &&
+         Number.isInteger(payload.sdpMLineIndex) && payload.sdpMLineIndex >= 0);
+      if (!validObject || !validSdp || !validIce) {
+        send(ws, { type: "error", code: "INVALID_SIGNAL_PAYLOAD" });
+        return;
+      }
       const pairing = pairingsById.get(client.pairingId);
       if (!pairing || !pairing.approved) {
         send(ws, { type: "error", code: "NOT_PAIRED" });
