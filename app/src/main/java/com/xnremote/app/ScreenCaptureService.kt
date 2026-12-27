@@ -11,6 +11,17 @@ import android.os.IBinder
 
 class ScreenCaptureService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val approvedResultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
+        val approvedResultData = if (Build.VERSION.SDK_INT >= 33) {
+            intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent?.getParcelableExtra(EXTRA_RESULT_DATA)
+        }
+        if (approvedResultCode != android.app.Activity.RESULT_OK || approvedResultData == null) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         createNotificationChannel()
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -18,7 +29,7 @@ class ScreenCaptureService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
-        // Actual capture is started only through the user-approved MediaProjection flow.
+        // The token is validated here; WebRTC consumes it after the visible service is active.
         return START_NOT_STICKY
     }
 
