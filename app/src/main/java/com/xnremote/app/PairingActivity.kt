@@ -184,6 +184,18 @@ class PairingActivity : Activity() {
         shareCard.addView(remoteVideoView, LinearLayout.LayoutParams(-1, dp(220)).apply {
             topMargin = dp(12)
         })
+
+        // The viewer must keep the remote renderer visible even though share-only
+        // controls are hidden on this role.
+        if (!isSharingRole) {
+            shareCard.removeView(remoteVideoView)
+            val viewerCard = card()
+            viewerCard.addView(makeText("REMOTE SCREEN", 11f, Color.rgb(116, 174, 255), true))
+            viewerCard.addView(remoteVideoView, LinearLayout.LayoutParams(-1, dp(300)).apply {
+                topMargin = dp(12)
+            })
+            content.addView(viewerCard, params(top = 14))
+        }
         shareCard.addView(makeText("STREAM QUALITY", 11f, Color.rgb(116, 174, 255), true).apply { setPadding(0, dp(16), 0, dp(4)) })
         shareCard.addView(makeText("Choose a lower resolution if the network is slow. You can switch while sharing.", 12f, muted, false))
         qualitySpinner = Spinner(this).apply {
