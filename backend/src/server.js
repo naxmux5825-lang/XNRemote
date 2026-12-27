@@ -70,8 +70,11 @@ function removePairing(pairing) {
   if (!pairing) return;
   pairingsByCode.delete(pairing.code);
   pairingsById.delete(pairing.id);
-  if (pairing.owner) clients.delete(pairing.owner.id);
-  if (pairing.peer) clients.delete(pairing.peer.id);
+  for (const participant of [pairing.owner, pairing.peer]) {
+    if (!participant) continue;
+    if (participant.pairingId === pairing.id) participant.pairingId = null;
+    clients.delete(participant.id);
+  }
 }
 
 function cleanExpired() {
@@ -116,6 +119,10 @@ wss.on("connection", (ws, req) => {
     }
 
     if (msg.type === "create_pairing") {
+      if (client.pairingId) {
+        send(ws, { type: "error", code: "ALREADY_IN_SESSION" });
+        return;
+      }
       let code;
       do { code = randomCode(); } while (pairingsByCode.has(code));
       const pairing = {
@@ -138,6 +145,10 @@ wss.on("connection", (ws, req) => {
     }
 
     if (msg.type === "join_pairing") {
+      if (client.pairingId) {
+        send(ws, { type: "error", code: "ALREADY_IN_SESSION" });
+        return;
+      }
       const code = String(msg.code || "");
       if (!/^\d{6}$/.test(code)) {
         send(ws, { type: "error", code: "INVALID_CODE" });
