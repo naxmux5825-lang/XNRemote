@@ -218,7 +218,8 @@ class WebRtcPeerConnection(
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
-        if (eglBase == null) eglBase = EglBase.create()\n        peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
+        if (eglBase == null) eglBase = EglBase.create()
+        peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 onState("ICE connection: $state")
