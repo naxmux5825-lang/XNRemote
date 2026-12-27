@@ -15,6 +15,7 @@ class PairingActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var codeInput: EditText
     private var pendingRequestId: String? = null
+    private var peerConnection: com.xnremote.app.pairing.WebRtcPeerConnection? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,7 +93,7 @@ class PairingActivity : Activity() {
             else signaling?.reject(id)
         }, matchWrap())
 
-        root.addView(actionButton("End session") {
+        root.addView(actionButton("Start WebRTC negotiation") {\n            peerConnection?.startAsCaller() ?: run { status.text = "Approve pairing first" }\n        }, matchWrap())\n\n        root.addView(actionButton("End session") {
             signaling?.endSession()
         }, matchWrap())
 
@@ -111,7 +112,7 @@ class PairingActivity : Activity() {
                     ". Check the device identity before approving."
             }
             "waiting_for_approval" -> status.text = "Waiting for the other device owner to approve"
-            "paired" -> status.text = "Pairing approved. Signaling channel is ready."
+            "paired" -> {\n                status.text = "Pairing approved. Signaling channel is ready."\n                peerConnection?.close()\n                peerConnection = signaling?.let { client ->\n                    com.xnremote.app.pairing.WebRtcPeerConnection(this, client) { message ->\n                        runOnUiThread { status.text = message }\n                    }\n                }\n            }\n            "webrtc_offer" -> {\n                val sdp = event.optJSONObject("payload")?.optString("sdp").orEmpty()\n                if (sdp.isBlank()) status.text = "Received an invalid WebRTC offer"\n                else peerConnection?.acceptOffer(sdp) ?: run { status.text = "Pairing must be approved before negotiation" }\n            }\n            "webrtc_answer" -> {\n                val sdp = event.optJSONObject("payload")?.optString("sdp").orEmpty()\n                if (sdp.isBlank()) status.text = "Received an invalid WebRTC answer"\n                else peerConnection?.acceptAnswer(sdp) ?: run { status.text = "No active WebRTC negotiation" }\n            }\n            "webrtc_ice" -> {\n                val payload = event.optJSONObject("payload")\n                if (payload != null) peerConnection?.acceptIce(payload)\n            }
             "pairing_rejected" -> status.text = "The other device rejected the request"
             "pairing_expired" -> status.text = "Pairing code expired"
             "session_ended" -> status.text = "Session ended"
