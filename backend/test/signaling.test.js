@@ -92,6 +92,10 @@ test("signaling requires owner approval before relaying WebRTC messages", async 
   assert.match(created.code, /^\d{6}$/);
   assert.equal(created.expiresInSeconds, 90);
 
+  const duplicateOwnerPromise = nextMessage(owner, m => m.type === "error");
+  send(owner, { type: "create_pairing" });
+  assert.equal((await duplicateOwnerPromise).code, "ALREADY_IN_SESSION");
+
   const ownerRequestPromise = nextMessage(owner, m => m.type === "approval_required");
   const peerWaitingPromise = nextMessage(peer, m => m.type === "waiting_for_approval");
   send(peer, { type: "join_pairing", code: created.code, deviceLabel: "Test Android" });
@@ -99,6 +103,10 @@ test("signaling requires owner approval before relaying WebRTC messages", async 
   assert.ok(request.requestId);
   assert.equal(request.peerLabel, "Test Android");
   assert.equal(waiting.type, "waiting_for_approval");
+
+  const duplicatePeerPromise = nextMessage(peer, m => m.type === "error");
+  send(peer, { type: "join_pairing", code: created.code, deviceLabel: "Second attempt" });
+  assert.equal((await duplicatePeerPromise).code, "ALREADY_IN_SESSION");
 
   const malformedPromise = nextMessage(peer, m => m.type === "error");
   send(peer, { type: "webrtc_offer", payload: { sdp: "" } });
