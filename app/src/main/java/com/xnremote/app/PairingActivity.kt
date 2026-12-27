@@ -4,11 +4,18 @@ import android.app.Activity
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.xnremote.app.pairing.PairingCode
+import com.xnremote.app.pairing.SignalingClient
+import org.json.JSONObject
 
 class PairingActivity : Activity() {
+    private var signaling: SignalingClient? = null
+    private lateinit var status: TextView
+    private lateinit var codeInput: EditText
+    private var pendingRequestId: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showPairingScreen()
@@ -30,38 +37,105 @@ class PairingActivity : Activity() {
         }
         root.addView(title)
 
-        val description = TextView(this).apply {
-            text = "Pairing needs a secure server connection. This temporary local demo code does not connect devices yet."
+        val serverInput = EditText(this).apply {
+            hint = "Secure server URL (wss://...)"
+            setSingleLine(true)
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9AA8C2.toInt())
+        }
+        root.addView(serverInput, matchWrap())
+
+        status = TextView(this).apply {
+            text = "Enter your deployed WSS server address"
             textSize = 14f
             setTextColor(0xFFB8C2D8.toInt())
             gravity = Gravity.CENTER
-            setPadding(0, 18, 0, 22)
+            setPadding(0, 16, 0, 16)
         }
-        root.addView(description)
+        root.addView(status, matchWrap())
 
-        val code = TextView(this).apply {
-            text = PairingCode.generate()
-            textSize = 36f
-            letterSpacing = 0.25f
-            setTextColor(0xFF75D6FF.toInt())
-            gravity = Gravity.CENTER
+        root.addView(actionButton("Connect to server") {
+            signaling?.close()
+            signaling = SignalingClient(
+                onEvent = { event -> runOnUiThread { handleEvent(event) } },
+                onStatus = { message -> runOnUiThread { status.text = message } }
+            )
+            signaling?.connect(serverInput.text.toString().trim())
+        }, matchWrap())
+
+        root.addView(actionButton("Create pairing code") {
+            signaling?.createPairing()
+        }, matchWrap())
+
+        codeInput = EditText(this).apply {
+            hint = "Enter 6-digit code"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9AA8C2.toInt())
         }
-        root.addView(code)
+        root.addView(codeInput, matchWrap())
 
-        val regenerate = Button(this).apply {
-            text = "Generate another demo code"
-            isAllCaps = false
-            setOnClickListener { code.text = PairingCode.generate() }
-        }
-        root.addView(regenerate)
+        root.addView(actionButton("Join with code") {
+            signaling?.joinPairing(codeInput.text.toString(), android.os.Build.MODEL ?: "Android device")
+        }, matchWrap())
 
-        val back = Button(this).apply {
-            text = "Back"
-            isAllCaps = false
-            setOnClickListener { finish() }
-        }
-        root.addView(back)
+        root.addView(actionButton("Approve incoming request") {
+            val id = pendingRequestId
+            if (id == null) status.text = "No pending request to approve"
+            else signaling?.approve(id)
+        }, matchWrap())
 
+        root.addView(actionButton("Reject incoming request") {
+            val id = pendingRequestId
+            if (id == null) status.text = "No pending request to reject"
+            else signaling?.reject(id)
+        }, matchWrap())
+
+        root.addView(actionButton("End session") {
+            signaling?.endSession()
+        }, matchWrap())
+
+        root.addView(actionButton("Back") { finish() }, matchWrap())
         setContentView(root)
+    }
+
+    private fun handleEvent(event: JSONObject) {
+        when (event.optString("type")) {
+            "pairing_created" -> status.text =
+                "Your pairing code: " + event.optString("code") +
+                " (expires in " + event.optInt("expiresInSeconds") + " seconds)"
+            "approval_required" -> {
+                pendingRequestId = event.optString("requestId")
+                status.text = "Approval required for: " + event.optString("peerLabel") +
+                    ". Check the device identity before approving."
+            }
+            "waiting_for_approval" -> status.text = "Waiting for the other device owner to approve"
+            "paired" -> status.text = "Pairing approved. Signaling channel is ready."
+            "pairing_rejected" -> status.text = "The other device rejected the request"
+            "pairing_expired" -> status.text = "Pairing code expired"
+            "session_ended" -> status.text = "Session ended"
+            "peer_disconnected" -> status.text = "The other device disconnected"
+            "error" -> status.text = "Server error: " + event.optString("code")
+            else -> status.text = "Server event: " + event.optString("type")
+        }
+    }
+
+    private fun actionButton(label: String, action: () -> Unit) =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            setOnClickListener { action() }
+        }
+
+    private fun matchWrap() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
+
+    override fun onDestroy() {
+        signaling?.close()
+        signaling = null
+        super.onDestroy()
     }
 }
