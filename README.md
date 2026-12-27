@@ -32,4 +32,4 @@ See:
 
 ## Build
 
-Open the project in Android Studio and allow Gradle sync. A successful APK build and device validation are still outstanding.
+Open the project in Android Studio and allow Gradle sync. A successful debug APK is produced by the GitHub Actions workflow. The APK artifact is available from the repository Actions run; install and test it on two physical Android devices before treating the app as ready.
