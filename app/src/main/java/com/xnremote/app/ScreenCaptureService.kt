@@ -5,29 +5,18 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
-import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 
 class ScreenCaptureService : Service() {
-    private var projection: MediaProjection? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
 
-        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val resultData = if (Build.VERSION.SDK_INT >= 33) {
-            intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent?.getParcelableExtra(EXTRA_RESULT_DATA)
-        }
-
-        if (resultData == null) {
-            stopSelf()
-            return START_NOT_STICKY
+        // ScreenCapturerAndroid consumes the consent token in the approved Activity flow.
+        // This service exists only to satisfy Android's visible mediaProjection foreground-service requirement.
+        return START_NOT_STICKY
         }
 
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -37,8 +26,6 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
-        projection?.stop()
-        projection = null
         super.onDestroy()
     }
 
@@ -69,8 +56,6 @@ class ScreenCaptureService : Service() {
     }
 
     companion object {
-        const val EXTRA_RESULT_CODE = "result_code"
-        const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL_ID = "xn_remote_screen_share"
         private const val NOTIFICATION_ID = 731
     }
