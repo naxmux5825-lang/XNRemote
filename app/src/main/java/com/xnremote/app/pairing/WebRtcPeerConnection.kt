@@ -164,7 +164,7 @@ class WebRtcPeerConnection(
 
     private fun createAndSendOffer(activePeer: PeerConnection, iceRestart: Boolean) {
         val constraints = MediaConstraintsFactory.basic()
-        if (iceRestart) constraints.mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+        if (iceRestart) constraints.mandatory.add(org.webrtc.MediaConstraints.KeyValuePair("IceRestart", "true"))
         activePeer.createOffer(object : SdpObserver {
             override fun onCreateSuccess(description: SessionDescription) {
                 activePeer.setLocalDescription(object : SdpObserver {
