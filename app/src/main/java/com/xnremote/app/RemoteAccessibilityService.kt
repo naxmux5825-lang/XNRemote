@@ -58,6 +58,7 @@ class RemoteAccessibilityService : AccessibilityService() {
             armed = enabled && activeService != null
         }
 
+        fun isServiceConnected(): Boolean = activeService != null
         fun isRemoteControlArmed(): Boolean = armed && activeService != null
 
         /** Internal WebRTC data-channel entry point. Call only after approved pairing. */
