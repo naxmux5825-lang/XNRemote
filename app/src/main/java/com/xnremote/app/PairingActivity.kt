@@ -23,7 +23,7 @@ import org.webrtc.SurfaceViewRenderer
 
 class PairingActivity : Activity() {
     companion object {
-        const val EXTRA_ROLE = "xnremote.role"
+        const val EXTRA_ROLE = "xnremote.role"\n        const val EXTRA_REMOTE_CODE = "xnremote.remote_code"
         const val ROLE_SHARE = "share"
         const val ROLE_VIEW = "view"
     }
@@ -115,6 +115,10 @@ class PairingActivity : Activity() {
         pairingCard.addView(createCodeButton)
         if (!isSharingRole) createCodeButton.visibility = android.view.View.GONE
         codeInput = makeInput("Enter 6-digit code").apply {
+            intent.getStringExtra(EXTRA_REMOTE_CODE)?.let { prefill ->
+                setText(prefill)
+                setSelection(text.length)
+            }
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             gravity = Gravity.CENTER
             textSize = 20f
