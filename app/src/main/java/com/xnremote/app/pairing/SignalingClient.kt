@@ -59,6 +59,11 @@ class SignalingClient(
     fun reject(requestId: String) =
         send(JSONObject().put("type", "reject_pairing").put("requestId", requestId))
 
+    fun sendWebRtc(type: String, payload: JSONObject) {
+        require(type == "webrtc_offer" || type == "webrtc_answer" || type == "webrtc_ice")
+        send(JSONObject().put("type", type).put("payload", payload))
+    }
+
     fun endSession() = send(JSONObject().put("type", "end_session"))
 
     private fun send(message: JSONObject) {
