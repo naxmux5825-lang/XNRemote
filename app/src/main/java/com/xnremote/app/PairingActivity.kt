@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.xnremote.app.pairing.SignalingClient
 import org.json.JSONObject
+import org.webrtc.SurfaceViewRenderer
 
 class PairingActivity : Activity() {
     private var signaling: SignalingClient? = null
@@ -24,6 +25,7 @@ class PairingActivity : Activity() {
     private val captureRequestCode = 4102
     private var pendingCaptureIntent: Intent? = null
     private var peerConnection: com.xnremote.app.pairing.WebRtcPeerConnection? = null
+    private lateinit var remoteVideoView: SurfaceViewRenderer
 
     private val bg = Color.rgb(9, 15, 29)
     private val card = Color.rgb(19, 29, 49)
@@ -112,9 +114,13 @@ class PairingActivity : Activity() {
 
         val shareCard = card()
         shareCard.addView(makeText("4. SCREEN SHARING", 11f, muted, true))
-        shareCard.addView(button("Start WebRTC negotiation", false) {
-            peerConnection?.startAsCaller() ?: run { status.text = "Approve pairing first" }
-        }, params(top = 12))
+        remoteVideoView = SurfaceViewRenderer(this)
+        remoteVideoView.setBackgroundColor(Color.BLACK)
+        shareCard.addView(remoteVideoView, LinearLayout.LayoutParams(-1, dp(220)).apply {
+            topMargin = dp(12)
+        })
+        shareCard.addView(makeText("On the sharing phone: grant permission, start sharing, then create the WebRTC offer. On the viewing phone: wait for the incoming offer.", 12f, muted, false)
+            .apply { setPadding(0, dp(8), 0, 0) })
         shareCard.addView(button("Request screen-share permission", false) {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
@@ -125,6 +131,9 @@ class PairingActivity : Activity() {
             if (token == null) status.text = "Request screen-share permission first"
             else if (peer == null) status.text = "Approve pairing first"
             else peer.startScreenCapture(token)
+        }, params(top = 8))
+        shareCard.addView(button("Start WebRTC negotiation / create offer", true) {
+            peerConnection?.startAsCaller() ?: run { status.text = "Approve pairing first" }
         }, params(top = 8))
         shareCard.addView(button("Stop screen sharing", false) {
             peerConnection?.stopScreenCapture()
@@ -171,6 +180,7 @@ class PairingActivity : Activity() {
                         runOnUiThread { status.text = message }
                     }
                 }
+                peerConnection?.attachRemoteRenderer(remoteVideoView)
             }
             "webrtc_offer" -> {
                 val sdp = event.optJSONObject("payload")?.optString("sdp").orEmpty()
@@ -261,6 +271,9 @@ class PairingActivity : Activity() {
         signaling = null
         peerConnection?.close()
         peerConnection = null
+        if (::remoteVideoView.isInitialized) {
+            remoteVideoView.release()
+        }
         super.onDestroy()
     }
 }
