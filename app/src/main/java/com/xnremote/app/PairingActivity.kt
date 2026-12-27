@@ -275,12 +275,16 @@ class PairingActivity : Activity() {
             "pairing_rejected" -> status.text = "The other device rejected the request"
             "pairing_expired" -> status.text = "Pairing code expired"
             "session_ended" -> {
+                RemoteAccessibilityService.setRemoteControlArmed(false)
+                remoteTouchArmed = false
                 peerConnection?.stopScreenCapture()
                 pendingCaptureIntent = null
                 stopService(Intent(this, ScreenCaptureService::class.java))
                 status.text = "Session ended. Screen sharing stopped."
             }
             "peer_disconnected" -> {
+                RemoteAccessibilityService.setRemoteControlArmed(false)
+                remoteTouchArmed = false
                 peerConnection?.stopScreenCapture()
                 pendingCaptureIntent = null
                 stopService(Intent(this, ScreenCaptureService::class.java))
