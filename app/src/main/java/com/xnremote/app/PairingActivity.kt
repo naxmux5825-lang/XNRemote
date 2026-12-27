@@ -9,6 +9,7 @@ import android.media.projection.MediaProjectionManager
 import android.provider.Settings
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -28,6 +29,9 @@ class PairingActivity : Activity() {
     private var peerConnection: com.xnremote.app.pairing.WebRtcPeerConnection? = null
     private lateinit var remoteVideoView: SurfaceViewRenderer
     private var remoteTouchArmed = false
+    private var touchStartX = 0f
+    private var touchStartY = 0f
+    private var touchStartAt = 0L
 
     private val bg = Color.rgb(9, 15, 29)
     private val card = Color.rgb(19, 29, 49)
@@ -118,6 +122,33 @@ class PairingActivity : Activity() {
         shareCard.addView(makeText("4. SCREEN SHARING", 11f, muted, true))
         remoteVideoView = SurfaceViewRenderer(this)
         remoteVideoView.setBackgroundColor(Color.BLACK)
+        remoteVideoView.setOnTouchListener { view, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    touchStartX = event.x
+                    touchStartY = event.y
+                    touchStartAt = android.os.SystemClock.elapsedRealtime()
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val width = view.width.coerceAtLeast(1).toFloat()
+                    val height = view.height.coerceAtLeast(1).toFloat()
+                    val x1 = (touchStartX / width).coerceIn(0f, 1f).toDouble()
+                    val y1 = (touchStartY / height).coerceIn(0f, 1f).toDouble()
+                    val x2 = (event.x / width).coerceIn(0f, 1f).toDouble()
+                    val y2 = (event.y / height).coerceIn(0f, 1f).toDouble()
+                    val swipe = kotlin.math.abs(event.x - touchStartX) + kotlin.math.abs(event.y - touchStartY) > dp(18)
+                    val command = JSONObject().put("type", if (swipe) "swipe" else "tap")
+                        .put("x", x1).put("y", y1).put("x2", x2).put("y2", y2)
+                        .put("durationMs", (android.os.SystemClock.elapsedRealtime() - touchStartAt).coerceIn(100L, 800L))
+                    val sent = peerConnection?.sendRemoteGesture(command) == true
+                    if (!sent) status.text = "Remote input channel is not ready; ensure the approved session is connected."
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
+        }
         shareCard.addView(remoteVideoView, LinearLayout.LayoutParams(-1, dp(220)).apply {
             topMargin = dp(12)
         })
