@@ -5,23 +5,20 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 
 class ScreenCaptureService : Service() {
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification())
-
-        // ScreenCapturerAndroid consumes the consent token in the approved Activity flow.
-        // This service exists only to satisfy Android's visible mediaProjection foreground-service requirement.
-        return START_NOT_STICKY
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
         }
-
-        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projection = manager.getMediaProjection(resultCode, resultData)
-        // TODO: Attach a VirtualDisplay and an authenticated WebRTC/video transport.
+        // Actual capture is started only through the user-approved MediaProjection flow.
         return START_NOT_STICKY
     }
 
@@ -33,9 +30,7 @@ class ScreenCaptureService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "XN Remote screen sharing", NotificationManager.IMPORTANCE_LOW
-            )
+            val channel = NotificationChannel(CHANNEL_ID, "XN Remote screen sharing", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -48,14 +43,16 @@ class ScreenCaptureService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("XN Remote is sharing your screen")
-            .setContentText("Screen sharing is active on this device")
+            .setContentTitle("XN Remote screen sharing")
+            .setContentText("Screen sharing was started with your approval")
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setOngoing(true)
             .build()
     }
 
     companion object {
+        const val EXTRA_RESULT_CODE = "extra_result_code"
+        const val EXTRA_RESULT_DATA = "extra_result_data"
         private const val CHANNEL_ID = "xn_remote_screen_share"
         private const val NOTIFICATION_ID = 731
     }
