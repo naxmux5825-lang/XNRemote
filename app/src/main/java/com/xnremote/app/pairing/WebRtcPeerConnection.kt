@@ -19,6 +19,8 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.DataChannel
 import java.nio.charset.StandardCharsets
+import android.os.Handler
+import android.os.Looper
 
 /**
  * Minimal SDP/ICE negotiation layer.
@@ -47,6 +49,11 @@ class WebRtcPeerConnection(
     private var remoteVideoTrack: VideoTrack? = null
     private var inputDataChannel: DataChannel? = null
     private val pendingIceCandidates = mutableListOf<IceCandidate>()
+    private val recoveryHandler = Handler(Looper.getMainLooper())
+    private var isOfferer = false
+    private var iceRestartInProgress = false
+    private var iceRestartAttempts = 0
+    private var iceRecoveryTask: Runnable? = null
 
     /** Attach a visible renderer owned by the approved viewing activity. */
     fun attachRemoteRenderer(renderer: SurfaceViewRenderer) {
@@ -146,32 +153,58 @@ class WebRtcPeerConnection(
     }
     fun startAsCaller() {
         ensurePeer()
+        isOfferer = true
         val activePeer = peer ?: return
         if (inputDataChannel == null) {
             inputDataChannel = activePeer.createDataChannel("approved-input", DataChannel.Init())
             inputDataChannel?.registerObserver(inputChannelObserver())
         }
+        createAndSendOffer(activePeer, iceRestart = false)
+    }
+
+    private fun createAndSendOffer(activePeer: PeerConnection, iceRestart: Boolean) {
+        val constraints = MediaConstraintsFactory.basic()
+        if (iceRestart) constraints.mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
         activePeer.createOffer(object : SdpObserver {
             override fun onCreateSuccess(description: SessionDescription) {
                 activePeer.setLocalDescription(object : SdpObserver {
                     override fun onSetSuccess() {
-                        signaling.sendWebRtc(
-                            "webrtc_offer",
-                            JSONObject().put("sdp", description.description)
-                        )
-                        onState("Offer sent; waiting for answer")
+                        signaling.sendWebRtc("webrtc_offer", JSONObject().put("sdp", description.description))
+                        onState(if (iceRestart) "ICE restart offer sent; restoring connection…" else "Offer sent; waiting for answer")
                     }
-                    override fun onSetFailure(error: String) = onState("Could not set local offer: $error")
+                    override fun onSetFailure(error: String) { iceRestartInProgress = false; onState("Could not set local offer: $error") }
                     override fun onCreateSuccess(description: SessionDescription) {}
                     override fun onCreateFailure(error: String) {}
                 }, description)
             }
-            override fun onCreateFailure(error: String) = onState("Could not create offer: $error")
+            override fun onCreateFailure(error: String) { iceRestartInProgress = false; onState("Could not create offer: $error") }
             override fun onSetSuccess() {}
             override fun onSetFailure(error: String) {}
-        }, MediaConstraintsFactory.basic())
+        }, constraints)
     }
 
+    private fun scheduleIceRecovery(immediate: Boolean = false) {
+        if (!isOfferer || iceRestartInProgress || iceRestartAttempts >= MAX_ICE_RESTARTS || peer == null || iceRecoveryTask != null) return
+        val task = Runnable {
+            iceRecoveryTask = null
+            val activePeer = peer ?: return@Runnable
+            val state = activePeer.iceConnectionState()
+            if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED) return@Runnable
+            iceRestartAttempts++
+            iceRestartInProgress = true
+            onState("Network interrupted. Trying ICE recovery ($iceRestartAttempts/$MAX_ICE_RESTARTS)…")
+            createAndSendOffer(activePeer, iceRestart = true)
+        }
+        iceRecoveryTask = task
+        recoveryHandler.postDelayed(task, if (immediate) 0L else 5_000L)
+    }
+
+    private fun clearIceRecovery() {
+        iceRecoveryTask?.let(recoveryHandler::removeCallbacks)
+        iceRecoveryTask = null
+        iceRestartInProgress = false
+        iceRestartAttempts = 0
+    }
     fun acceptOffer(sdp: String) {
         ensurePeer()
         val activePeer = peer ?: return
@@ -286,6 +319,13 @@ class WebRtcPeerConnection(
             override fun onSignalingChange(state: PeerConnection.SignalingState) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
                 onState("ICE connection: $state")
+                when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED,
+                    PeerConnection.IceConnectionState.COMPLETED -> clearIceRecovery()
+                    PeerConnection.IceConnectionState.DISCONNECTED -> scheduleIceRecovery()
+                    PeerConnection.IceConnectionState.FAILED -> scheduleIceRecovery(immediate = true)
+                    else -> Unit
+                }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {}
@@ -347,6 +387,8 @@ class WebRtcPeerConnection(
     }
 
     fun close() {
+        clearIceRecovery()
+        recoveryHandler.removeCallbacksAndMessages(null)
         pendingIceCandidates.clear()
         inputDataChannel?.unregisterObserver()
         inputDataChannel?.close()
@@ -368,3 +410,5 @@ class WebRtcPeerConnection(
 private object MediaConstraintsFactory {
     fun basic() = org.webrtc.MediaConstraints()
 }
+
+private const val MAX_ICE_RESTARTS = 2
