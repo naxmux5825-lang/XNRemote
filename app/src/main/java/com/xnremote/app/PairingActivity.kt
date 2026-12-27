@@ -14,6 +14,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.ArrayAdapter
 import android.widget.TextView
 import com.xnremote.app.pairing.SignalingClient
 import org.json.JSONObject
@@ -29,6 +31,8 @@ class PairingActivity : Activity() {
     private var peerConnection: com.xnremote.app.pairing.WebRtcPeerConnection? = null
     private lateinit var remoteVideoView: SurfaceViewRenderer
     private var remoteTouchArmed = false
+    private lateinit var qualitySpinner: Spinner
+    private val qualityLongEdges = intArrayOf(1920, 1280, 854, 640)
     private var touchStartX = 0f
     private var touchStartY = 0f
     private var touchStartAt = 0L
@@ -152,6 +156,18 @@ class PairingActivity : Activity() {
         shareCard.addView(remoteVideoView, LinearLayout.LayoutParams(-1, dp(220)).apply {
             topMargin = dp(12)
         })
+        shareCard.addView(makeText("STREAM QUALITY", 11f, Color.rgb(116, 174, 255), true).apply { setPadding(0, dp(16), 0, dp(4)) })
+        shareCard.addView(makeText("Choose a lower resolution if the network is slow. You can switch while sharing.", 12f, muted, false))
+        qualitySpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@PairingActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("1080p · High quality", "720p · Balanced", "480p · Low data", "360p · Very low data"))
+            setSelection(1)
+        }
+        shareCard.addView(qualitySpinner, params(top = 8))
+        shareCard.addView(button("Apply stream quality", false) {
+            val edge = qualityLongEdges[qualitySpinner.selectedItemPosition.coerceIn(0, qualityLongEdges.lastIndex)]
+            peerConnection?.changeScreenCaptureQuality(edge) ?: run { status.text = "Connect and approve a device first" }
+        }, params(top = 8))
         shareCard.addView(makeText("On the sharing phone: grant permission, start sharing, then create the WebRTC offer. On the viewing phone: wait for the incoming offer.", 12f, muted, false)
             .apply { setPadding(0, dp(8), 0, 0) })
         shareCard.addView(makeText("REMOTE TOUCH CONTROL", 11f, Color.rgb(116, 174, 255), true).apply {
@@ -193,6 +209,8 @@ class PairingActivity : Activity() {
                     if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
                     else startService(serviceIntent)
                     peer.startScreenCapture(token)
+                    val selectedEdge = qualityLongEdges[qualitySpinner.selectedItemPosition.coerceIn(0, qualityLongEdges.lastIndex)]
+                    peer.changeScreenCaptureQuality(selectedEdge)
                     pendingCaptureIntent = null
                     status.text = "Screen sharing started. Press Stop screen sharing to end it."
                 } catch (error: Exception) {
